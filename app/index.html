@@ -29,6 +29,7 @@ header .w{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 18p
 <style>
 main{display:grid;gap:16px;padding-block:28px 64px}
 #ask{font-size:19px;white-space:pre-line}
+#les{background:var(--soft);border-radius:8px;padding:14px 16px}#les summary{font-weight:700;font-size:16px;color:var(--ink)}#les p{font-size:16px;margin-block:6px 10px}#les pre{margin:0;font-size:15px;line-height:1.6;white-space:pre-wrap}
 #tbl{background:var(--soft);border-radius:8px;padding:14px 16px;font-size:15px;display:grid;gap:10px}
 #tbl b{font-weight:700}#tbl span{white-space:nowrap}#tbl code{font-size:14px}
 summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:28px}
@@ -45,6 +46,7 @@ th,td{text-align:left;padding:7px 18px 7px 0;border-bottom:1px solid var(--line)
 </style>
 <main class="w">
   <div><p id="meta" class="mut"></p><h2 id="qt">문제를 준비하고 있습니다</h2></div>
+  <details id="les"><summary>먼저 알아두기</summary><p id="ll"></p><pre id="lx"></pre></details>
   <p id="ask"></p>
   <div id="tbl"></div>
   <textarea id="ed" aria-label="답안" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="쿼리를 쓰고 제출하세요. 모르면 빈칸으로 제출해도 됩니다."></textarea>
@@ -73,6 +75,8 @@ async function save() {
   try { await ref.set(JSON.parse(JSON.stringify({ ...S, tier: stName(stage()) }))); $('sv').textContent = ''; } catch { $('sv').textContent = '기록을 저장하지 못했습니다. 이 기기에는 남아 있으며 다음 제출 때 다시 저장합니다.'; }
   busy = false; if (again) { again = false; save(); }
 }
+// 커리큘럼이 바뀌면 예전 단계 기준으로 만든 문제와 약점은 버린다
+const mig = () => { if (S.v === TIER.v) return false; Object.assign(S, { v: TIER.v, q: [], cur: null, weak: {}, stat: {} }); LS.set('sqltier2-d', ''); return true; };
 const stage = () => clamp(Math.floor(S.r / TIER.pointsPerStage), 0, M), mlp = () => Math.max(0, Math.round(S.r - M * TIER.pointsPerStage));
 
 const rate = () => { const l = (S.last || '').slice(-20); return l ? Math.round([...l].filter(x => x === '1').length / l.length * 100) : null; };
@@ -100,13 +104,13 @@ const call = m => new Promise(f => { const id = ++seq; const t = setTimeout(() =
 const clean = p => p && { st: p.st, title: p.title, a: p.a, o: p.o, c: p.c, ask: p.ask, concept: p.concept };
 
 /* ---- 문제 고르기와 만들기 ---- */
-const bank = () => { const all = STAGES.flatMap((s, i) => s.q.map((q, j) => ({ st: MAP[i], j, title: q[0], ask: q[1], a: q[2], o: (q[4] || {}).o || [], c: (q[4] || {}).c || '', concept: s.t }))); const g = stage(), w = x => Math.abs(x.st - g) * 10 + (2 - x.j) + (S.used.includes(x.title) ? 1000 + S.used.lastIndexOf(x.title) : 0); return all.sort((a, b) => w(a) - w(b))[0]; };
+const bank = () => { const all = STAGES.flatMap((s, i) => s.q.map((q, j) => ({ st: MAP[i], j, title: q[0], ask: q[1], a: q[2], o: (q[4] || {}).o || [], c: (q[4] || {}).c || '', concept: s.t }))); const g = stage(), w = x => Math.abs(x.st - g) * 10 + x.j + (S.used.includes(x.title) ? 1000 + S.used.lastIndexOf(x.title) : 0); return all.sort((a, b) => w(a) - w(b))[0]; };
 const schemaText = () => Object.entries(Engine.SCHEMA).map(([t, v]) => `${t}(${v.ko}): ` + v.cols.map(c => `${c[0]} ${c[1]} ${c[2]}`).join(', ')).join('\n') + '\nEmp.Position 값: 대표, 팀장, 과장, 사원 / Cust.City: 서울, 부산, 대구, 인천, 광주, 대전, 수원 / Item.Category: 노트북, 모니터, 주변기기, 가구, 소프트웨어 / Dept 7행, Emp 24행, Cust 30행, Item 15행, Orders 190행, OrderItem 약 470행, LoginLog 약 270행(직원 1~12번), MailList 36행. 주문이 없는 거래처, 팔린 적 없는 품목, 직원이 없는 부서, 부서가 없는 대표가 있음.';
 let making = null;
 function make() {
   if (!sample || making || S.q.length >= 2) return making;
   const g = stage(), weak = Object.entries(S.weak).filter(([k, v]) => v > 0 && +k <= g).sort((a, b) => b[1] - a[1])[0];
-  const slots = [{ st: g }, weak ? { st: +weak[0], review: true } : { st: g }, { st: Math.min(M, g + 1) }].map(x => ({ ...x, ...CUR[x.st] }));
+  const slots = [{ st: g }, weak ? { st: +weak[0], review: true } : { st: g }, { st: g < TIER.basicStages ? g : Math.min(M, g + 1) }].map(x => ({ ...x, t: CUR[x.st].t, need: CUR[x.st].need, hard: CUR[x.st].hard, learned: CUR.slice(0, x.st).map(c => c.t) }));
   const prompt = GEN + '\n\n# 입력\n## 테이블\n' + schemaText() + '\n\n## slots\n' + JSON.stringify(slots) + '\n\n## recent\n' + JSON.stringify(S.used.slice(-40)) + '\n\n## 최근 틀린 문제\n' + JSON.stringify(S.hist.filter(h => !h.ok).slice(-5).map(h => ({ title: h.title, cause: h.cause, concept: h.concept }))) + (focus.length ? '\n\n## 코치가 정한 집중 개념\n' + JSON.stringify(focus) : '');
   return making = (async () => {
     try {
@@ -124,13 +128,14 @@ function make() {
 }
 async function next() {
   const g = stage(); S.q = S.q.filter(p => p.review || Math.abs(p.st - g) <= 1);
-  if (!S.q.length && sample) { $('qt').textContent = '새 문제를 만들고 있습니다'; $('meta').textContent = ''; $('ask').textContent = '보통 10~30초 걸립니다.'; $('tbl').hidden = $('ed').hidden = $('go').hidden = $('fb').hidden = true; scrollTo({ top: 0 }); await Promise.race([make() || 0, new Promise(r => setTimeout(r, 60000))]); }
+  if (!S.q.length && sample) { $('qt').textContent = '새 문제를 만들고 있습니다'; $('meta').textContent = ''; $('ask').textContent = '보통 10~30초 걸립니다.'; $('les').hidden = $('tbl').hidden = $('ed').hidden = $('go').hidden = $('fb').hidden = true; scrollTo({ top: 0 }); await Promise.race([make() || 0, new Promise(r => setTimeout(r, 60000))]); }
   S.cur = S.q.shift() || bank(); LS.set('sqltier2-d', ''); S.used = [...S.used, S.cur.title].slice(-200); save(); show(); make();
 }
 function show() {
   const p = S.cur; answered = false; $('fb').hidden = true; $('tbl').hidden = $('ed').hidden = $('go').hidden = false; $('go').disabled = false; $('go').textContent = '제출'; $('ed').readOnly = false; $('dl').textContent = '';
   $('meta').textContent = `${stName(p.st)} 문제${p.review ? ' · 다시 확인하는 개념' : ''}`; $('qt').textContent = p.title; $('ask').textContent = p.ask; $('ed').value = LS.get('sqltier2-d') || '';
-  const T = Engine.tablesIn(p.a + ' ' + (p.c || '')); $('tbl').innerHTML = T.map(t => `<p><b>${t}</b> ${Engine.SCHEMA[t].ko}: ${Engine.SCHEMA[t].cols.map(c => `<span><code>${c[0]}</code> ${c[2]}</span>`).join(', ')}</p>`).join('') + '<details><summary>데이터 미리 보기</summary><div id="pk"></div></details>';
+  const c = CUR[p.st], z = S.stat[p.st]; $('ll').textContent = c.learn; $('lx').textContent = c.ex; $('les').hidden = false; $('les').open = p.st < TIER.basicStages || !z || z.k < 3;
+  const T = Engine.tablesIn(p.a + ' ' + (/sqlite|pragma/.test(p.c || '') ? '' : p.c || '')); $('tbl').hidden = !T.length; $('tbl').innerHTML = T.map(t => `<p><b>${t}</b> ${Engine.SCHEMA[t].ko}: ${Engine.SCHEMA[t].cols.map(c => `<span><code>${c[0]}</code> ${c[2]}</span>`).join(', ')}</p>`).join('') + '<details><summary>데이터 미리 보기</summary><div id="pk"></div></details>';
   $('tbl').querySelector('details').ontoggle = async e => { if (!e.target.open || $('pk').childElementCount) return; const r = await call({ op: 'peek', tables: T }); $('pk').innerHTML = (r.t || []).map((x, i) => `<p class="mut">${T[i]}</p>` + grid(x)).join(''); };
   scrollTo({ top: 0 });
 }
@@ -144,7 +149,7 @@ async function submit() {
   if (r.dead) { answered = false; $('go').disabled = false; $('go').textContent = '제출'; $('ed').readOnly = false; $('sv').textContent = r.msg; return; }
   const limit = !r.ok && /^이 연습장에서는/.test(r.msg || ''), from = S.r, old = stage();
   const set = d => { S.r = Math.max(0, from + d); head(); const v = Math.round(S.r - from); $('dl').textContent = (v > 0 ? '+' : '') + v + '점' + (stage() > old ? ` · ${stName(stage())} 승급` : stage() < old ? ` · ${stName(stage())} 강등` : ''); };
-  const pts = (ok, d) => { const k = ok ? TIER.correct : TIER.wrong, v = Number.isFinite(d) ? clamp(Math.round(d), k.min, k.max) : k.default; return v; };
+  const pts = (ok, d) => { const k = ok ? TIER.correct : TIER.wrong, v = Number.isFinite(d) ? clamp(Math.round(d), k.min, k.max) : k.default; return ok && old < TIER.basicStages ? Math.min(v, TIER.basicMax) : v; };
   const h = { title: p.title, st: p.st, concept: p.concept || '', ok: r.ok, cause: r.ok ? 'none' : sql ? '' : 'blank', d: today() };
   S.n++; if (r.ok) S.ok++; S.hist = [...S.hist, h].slice(-30); S.last = ((S.last || '') + (r.ok ? 1 : 0)).slice(-50); const Q = S.stat[p.st] = S.stat[p.st] || { n: 0, k: 0 }; Q.n++; if (r.ok) Q.k++;
   const weak = k => { S.weak[p.st] = clamp((S.weak[p.st] || 0) + k, 0, 8); }; let wk0 = r.ok ? -1 : 2; weak(wk0);
@@ -173,7 +178,7 @@ document.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
 (async () => {
   const get = async (f, j) => { const r = await fetch(f); if (!r.ok) throw new Error(f); return j ? r.json() : r.text(); };
   try { [TIER, CUR, MAP, GEN, FB] = await Promise.all([get('tier.json', 1), get('curriculum.json', 1), get('bank-map.json', 1), get('guidelines/generate.md'), get('guidelines/feedback.md')]); } catch (e) { $('ask').textContent = '지침 파일을 읽지 못했습니다. 새로고침해 주세요. (' + e.message + ')'; return; }
-  boot(); head(); const first = !!S.cur; if (first) show(); else { S.cur = bank(); S.used.push(S.cur.title); show(); }
+  boot(); mig(); head(); const first = !!S.cur; if (first) show(); else { S.cur = bank(); S.used.push(S.cur.title); show(); }
   const slow = setTimeout(() => { $('sv').textContent = '기록 저장소에 연결하는 중입니다. 지금 푸는 내용은 이 기기에 먼저 저장됩니다.'; }, 10000);
   const use = n => window.claude ? claude.use(n).catch(() => null) : Promise.resolve(null);
   use('sample').then(s => { sample = s; if (s && S.n) make(); });
@@ -181,7 +186,7 @@ document.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
   clearTimeout(slow); if (!db || !uid) { $('sv').textContent = '기록을 이 기기에만 저장합니다. 다른 기기에서는 이어지지 않습니다.'; return; }
   const col = 'data/users/' + uid + '/'; ref = db.doc(col + 'state');
   // 다른 기기에서 더 나중에 저장한 기록이 있으면 그것을 이어받는다
-  const take = s => { if (!s.exists) return; const d = s.data(); if ((d.u || 0) > S.u && !(answered && !$('fb').hidden)) { const j = JSON.parse(JSON.stringify(d)); const same = S.cur && j.cur && S.cur.title === j.cur.title; S = { ...S, ...j }; LS.set('sqltier2', JSON.stringify(S)); head(); if (!S.cur) next(); else if (!same) { LS.set('sqltier2-d', ''); show(); } } };
+  const take = s => { if (!s.exists) return; const d = s.data(); if ((d.u || 0) > S.u && !(answered && !$('fb').hidden)) { const j = JSON.parse(JSON.stringify(d)); const same = S.cur && j.cur && S.cur.title === j.cur.title; S = { ...S, ...j }; if (mig()) S.cur = null; LS.set('sqltier2', JSON.stringify(S)); head(); if (!S.cur) next(); else if (!same) { LS.set('sqltier2-d', ''); show(); } } };
   try { const s = await ref.get(); take(s); synced = true; $('sv').textContent = ''; if (!s.exists || s.data().u < S.u) save(); } catch { $('sv').textContent = '저장된 기록을 읽지 못했습니다. 이 기기에만 저장합니다.'; return; }
   ref.onSnapshot(take, () => { });
   logs = (h, p, sql, f, r) => db.doc(col + 'a-' + Date.now()).set(JSON.parse(JSON.stringify({ ...h, ask: p.ask, a: p.a, sql: sql.slice(0, 4000), t: Date.now(), msg: r.ok ? '' : r.msg, summary: (f && f.summary) || '', r: S.r }))).catch(() => { });

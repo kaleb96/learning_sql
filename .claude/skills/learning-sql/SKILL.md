@@ -8,16 +8,20 @@ description: SQL 티어 연습장을 실행·점검·보정할 때 사용한다.
 연습장 아티팩트 slug: `1469232e-65be-4b5a-8659-5029d32e4282`
 주소: https://claude.ai/artifact/3XBdAgi8ysUyZEmfQETThB
 
+학습자는 DB 입문자다. 앞의 8단계(아이언, 브론즈)는 SELECT, CREATE, INSERT, WHERE, UPDATE·DELETE, 정렬, 조건, 표 구조를 하나씩 배우는 기초 과정이다. 다음 문제를 보여 줄 때마다 해당 단계의 설명과 예시를 먼저 보여 준다.
+
 기록은 연습장 DB에 있고, 대화와 연습장 화면이 같은 기록과 같은 "지금 문제"를 쓴다. 문제 수 제한은 없다.
 
 ## 실행하면 바로 할 일
 1. `db_whoami`로 id를 얻고 `db_get`으로 `data/users/<id>/state`를 읽어 `state.json`으로 저장한다. version을 기억한다. 없으면 아직 시작 전이므로 `{"r":0,"n":0,"ok":0,"last":"","stat":{},"weak":{},"cur":null}`에서 시작한다.
-2. `node tools/quiz.js show state.json`으로 티어와 지금 문제를 본다. `cur`가 없으면 `app/guidelines/generate.md`와 `app/curriculum.json`대로 현재 단계 문제를 하나 만들어 `verify`를 통과시키고, state에 `cur`와 `u`(현재 시각 ms)를 저장한다.
+2. `node tools/quiz.js show state.json`으로 티어와 지금 문제를 본다. `cur`가 없으면(교육 과정이 바뀐 경우 포함) `app/guidelines/generate.md`와 `app/curriculum.json`대로 현재 단계 문제를 하나 만들어 `verify`를 통과시키고, state에 `cur`, `v`(tier.json의 값), `u`(현재 시각 ms)를 저장한다. `새교육과정`이 true이면 `q:[]`, `weak`와 `stat`도 비운다.
    - 첫 줄의 티어, 점수, 정답률은 항상 방금 읽은 state의 값이다. 이전 대화의 값을 쓰지 않는다.
    - state를 두 번 시도해도 읽지 못하면 `records.md` 마지막 줄의 현재 티어를 불러와 "(마지막 저장 기준)"을 붙인다. 그것도 없으면 티어를 확인하지 못했다고 쓴다.
 3. 답변은 아래 모양으로만 보내고 멈춘다. 인사, 설명, 진행 과정은 쓰지 않는다.
 
 > **아이언 3 · 40점** · 최근 20문제 정답률 65%
+>
+> **먼저 알아두기** 설명 두세 문장과 예시 쿼리(`show`의 `설명`이 있을 때만)
 >
 > **문제 제목**
 > 문제 문장
@@ -61,5 +65,5 @@ description: SQL 티어 연습장을 실행·점검·보정할 때 사용한다.
 
 ## 지침을 고칠 때
 - 출력 형식(JSON의 이름과 모양)은 `app/index.html`과 `tools/quiz.js`가 그대로 읽으므로 함께 고친다.
-- `curriculum.json`은 29개 단계를 유지한다. 순서를 바꾸면 기존 기록이 어긋난다.
+- `curriculum.json`은 29개 단계를 유지한다. 단계의 순서나 내용을 바꾸면 `tier.json`의 `v`를 1 올린다. 그러면 예전 기준으로 만든 문제와 약점 기록이 자동으로 비워지고 점수는 남는다.
 - 사용자가 요청하지 않은 보정은 제안만 한다.

@@ -61,6 +61,14 @@ function translate(sql) {
   let a = tok(sql);
   const nx = (i, d = 1) => { i += d; while (a[i] && a[i].t === ' ') i += d; return i; };
   const is = (i, u) => a[i] && a[i].u === u && a[i].t !== 's';
+  // dbo. 생략, INSERT·DELETE의 INTO·FROM 생략, TRUNCATE, IDENTITY를 실행할 수 있는 모양으로
+  for (let i = 0; i < a.length; i++) {
+    const u = a[i].t === 'w' ? a[i].u : '';
+    if (u === 'DBO' && a[i + 1] && a[i + 1].u === '.') a.splice(i, 2);
+    else if ((u === 'INSERT' && !is(nx(i), 'INTO')) || (u === 'DELETE' && !is(nx(i), 'FROM'))) { const p = a[nx(i, -1)]; if (!p || p.u === ';' || p.u === ')' || p.u === 'TRAN') a.splice(i + 1, 0, { t: ' ', v: u === 'INSERT' ? ' INTO ' : ' FROM ' }); }
+    else if (u === 'TRUNCATE' && is(nx(i), 'TABLE')) { a[i].v = 'DELETE'; a[nx(i)].v = 'FROM'; }
+    else if (u === 'IDENTITY') { let j = i; if (is(nx(i), '(')) { j = nx(i); while (a[j] && a[j].u !== ')') j++; } a.splice(i, j - i + 1, { t: ' ', v: ' ' }); }
+  }
   for (let i = 0; i < a.length; i++) {
     const x = a[i];
     if (x.t === 's' && x.v[0] === 'N') x.v = x.v.slice(1);
@@ -143,6 +151,13 @@ function lint(sql) {
       for (const l of bare) if (plain(l) && l[0].u !== 'NULL' && !gs.has(last(l))) throw err(`'${l.map(x => x.v).join('')}' 열이 집계 함수나 GROUP BY 절에 없어 SELECT에 쓸 수 없습니다. GROUP BY에 추가하거나 집계 함수로 감싸세요.`);
     }
   };
+  // CREATE TABLE: 형식을 빠뜨린 열
+  for (let i = 0; i < a.length; i++) if (a[i].u === 'CREATE' && a[i + 1] && a[i + 1].u === 'TABLE') {
+    const b = a.findIndex((x, j) => j > i && x.u === '(' && x.t === 'o'); if (b < 0) throw err('CREATE TABLE 이름 뒤에 괄호를 열고 열 이름과 형식을 쓰세요. 예: CREATE TABLE Book (BookNo INT);');
+    let d = 1, e = b + 1; for (; e < a.length && d; e++) { if (a[e].u === '(') d++; if (a[e].u === ')') d--; }
+    if (d) throw err('CREATE TABLE의 괄호를 닫지 않았습니다. 마지막 열 뒤에 ) 를 쓰세요.');
+    for (const l of split(a.slice(b + 1, e - 1))) { if (!l.length) throw err('쉼표가 하나 더 있습니다. 마지막 열 뒤에는 쉼표를 쓰지 않습니다.'); if (l.length === 1 && l[0].t === 'w') throw err(`'${l[0].v}' 열에 데이터 형식이 없습니다. ${l[0].v} INT처럼 열 이름 뒤에 형식을 쓰세요.`); }
+  }
   scan(0, a.length);
 }
 
@@ -179,6 +194,12 @@ function koError(e) {
   if ((x = m.match(/no such function: (\S+)/))) return `함수 '${x[1]}'은(는) 이 연습장에서 쓸 수 없거나 철자가 다릅니다.`;
   if ((x = m.match(/ambiguous column name: (\S+)/))) return `'${x[1]}' 열이 여러 테이블에 있어 어느 것인지 알 수 없습니다. 별칭을 붙여 O.${x[1]}처럼 쓰세요.`;
   if ((x = m.match(/near "([^"]*)": syntax error/))) return `'${x[1]}' 근처의 문법이 잘못되었습니다. 바로 앞의 쉼표, 괄호, 절 순서(SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY)를 확인하세요.`;
+  if ((x = m.match(/table (\S+) already exists/))) return `'${x[1]}' 테이블은 이미 있습니다. 조회하려면 CREATE가 아니라 SELECT를 쓰세요.`;
+  if ((x = m.match(/table (\S+) has (\d+) columns but (\d+) values/))) return `${x[1]} 테이블의 열은 ${x[2]}개인데 값은 ${x[3]}개입니다. 열과 값의 개수를 맞추세요.`;
+  if ((x = m.match(/(\d+) values for (\d+) columns/))) return `열은 ${x[2]}개인데 값은 ${x[1]}개입니다. 개수를 맞추세요.`;
+  if ((x = m.match(/table (\S+) has no column named (\S+)/))) return `${x[1]} 테이블에 '${x[2]}' 열이 없습니다. 철자를 확인하세요.`;
+  if (/NOT NULL constraint|default value NULL/.test(m)) return '빈 값을 허용하지 않는 열에 값이 없습니다.';
+  if (/UNIQUE constraint/.test(m)) return '이미 있는 번호라 넣을 수 없습니다. 기본 키는 중복될 수 없습니다.';
   if (/incomplete input/.test(m)) return '문장이 끝나지 않았습니다. 닫지 않은 괄호나 따옴표가 있는지 확인하세요.';
   if (/unrecognized token/.test(m)) return '알 수 없는 글자가 있습니다. 따옴표를 닫았는지 확인하세요.';
   if (/misuse of (aggregate|window)/.test(m)) return '집계 함수나 윈도우 함수를 쓸 수 없는 자리입니다. 조건이라면 HAVING이나 서브쿼리를 사용하세요.';
@@ -214,9 +235,9 @@ function grade(SQL, p, sql, seeds = [11, 2026]) {
     const d1 = open(SQL, seeds[i]), d2 = open(SQL, seeds[i]); let w, g;
     try {
       w = run(d1, p.a); g = run(d2, sql);
-      if (p.c) { try { d1.run('COMMIT'); } catch (e) { } try { d2.run('COMMIT'); } catch (e) { } w = run(d1, p.c); g = run(d2, p.c); }
+      if (p.c) { try { d1.run('COMMIT'); } catch (e) { } try { d2.run('COMMIT'); } catch (e) { } w = run(d1, p.c); try { g = run(d2, p.c); } catch (e) { return { ok: false, msg: '실행은 되었지만 문제에서 말한 테이블을 확인할 수 없습니다. 테이블과 열 이름을 확인하세요.' }; } }
       const m = diff(w, g, p.o);
-      if (m) return { ok: false, msg: i ? '지금 보이는 데이터에서는 맞지만, 값이 다른 검증용 데이터에서는 틀립니다. 값을 직접 적지 않았는지, 조건이 빠지지 않았는지 확인하세요.' : p.c ? '실행 후 테이블 상태가 다릅니다. ' + m : m };
+      if (m) return { ok: false, msg: i ? '지금 보이는 데이터에서는 맞지만, 값이 다른 검증용 데이터에서는 틀립니다. 값을 직접 적지 않았는지, 조건이 빠지지 않았는지 확인하세요.' : /pragma_table_info/.test(p.c || '') ? '표의 구조가 문제와 다릅니다. 표 이름, 열 이름과 순서, 데이터 형식, 필수·기본 키 여부를 확인하세요.' : p.c ? '실행은 되었지만 테이블 상태가 정답과 다릅니다. ' + m : m };
     } finally { d1.close(); d2.close(); }
   }
   return { ok: true };
@@ -227,7 +248,7 @@ function verify(SQL, p, seeds = [11, 2026]) {
     const a = open(SQL, s), b = open(SQL, s, true);
     try {
       let x = run(a, p.a), y = run(b, p.a);
-      if (p.c) { const d = open(SQL, s), before = run(d, p.c); d.close(); for (const q of [a, b]) try { q.run('COMMIT'); } catch (e) { } x = run(a, p.c); y = run(b, p.c); if (!diff(before, x)) return '데이터가 바뀌지 않습니다.'; }
+      if (p.c) { const d = open(SQL, s); let before = { columns: [], values: [] }; try { before = run(d, p.c); } catch (e) { } d.close(); for (const q of [a, b]) try { q.run('COMMIT'); } catch (e) { } x = run(a, p.c); y = run(b, p.c); if (!diff(before, x)) return '데이터가 바뀌지 않습니다.'; }
       else if (x.dml) return 'SELECT가 아닌데 확인 쿼리 c가 없습니다.';
       if (!x.values.length) return '결과가 0행입니다.';
       if ((p.o || []).some(k => !(k >= 0 && k < x.columns.length))) return '정렬 확인 열 번호가 잘못되었습니다.';

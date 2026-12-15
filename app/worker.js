@@ -8,7 +8,7 @@ onmessage = async e => {
   try {
     if (op === 'verify') out = { bad: Engine.verify(SQL, p) };
     else if (op === 'peek') out = { t: tables.map(t => one('SELECT TOP 3 * FROM ' + t)) };
-    else { out = { want: one(p.a, p.c) }; try { out.mine = one(sql, p.c); Object.assign(out, Engine.grade(SQL, p, sql)); } catch (x) { out.ok = false; out.msg = Engine.koError(x); } }
+    else { out = { want: one(p.a, p.c) }; try { Object.assign(out, Engine.grade(SQL, p, sql)); try { out.mine = one(sql, p.c); } catch (x) { } } catch (x) { out.ok = false; out.msg = Engine.koError(x); } }
   } catch (x) { out = { bad: Engine.koError(x), ok: false, msg: Engine.koError(x) }; }
   postMessage({ id, ...out });
 };

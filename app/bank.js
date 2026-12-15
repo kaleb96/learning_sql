@@ -140,5 +140,31 @@ st('실무 분석 종합', '여러 기법을 함께 써야 풀리는 문제입�
   ['매출 급감 감지', '거래처별 월 완료 매출에서, 바로 전 달에 매출이 있었고 이번 달 매출이 전 달의 30% 미만(0 포함)인 경우를 찾으세요. 12월까지만 봅니다. (거래처번호, 이번 달, 전 달 매출, 이번 달 매출)', "WITH S AS (SELECT O.CustSeq, MONTH(O.OrderDate) AS Mon, SUM(I.Qty * I.UnitPrice) AS Amt FROM Orders O JOIN OrderItem I ON I.OrderSeq = O.OrderSeq WHERE O.Status = N'완료' GROUP BY O.CustSeq, MONTH(O.OrderDate)) SELECT P.CustSeq, P.Mon + 1, P.Amt, ISNULL(N.Amt, 0) FROM S P LEFT JOIN S N ON N.CustSeq = P.CustSeq AND N.Mon = P.Mon + 1 WHERE P.Mon < 12 AND ISNULL(N.Amt, 0) < P.Amt * 0.3;", '매출이 없는 달은 행 자체가 없으니 LAG 대신 다음 달을 LEFT JOIN하세요.'],
   ['분기별 1위 품목과 점유율', '취소를 제외하고 분기별로 매출이 가장 높은 품목의 분기, 품목명, 매출, 그 분기 전체 매출에서 차지하는 비율(%, 소수 첫째 자리 반올림)을 분기 순서대로 조회하세요.', "WITH S AS (SELECT DATEPART(quarter, O.OrderDate) AS Q, I.ItemSeq, SUM(I.Qty * I.UnitPrice) AS Amt FROM Orders O JOIN OrderItem I ON I.OrderSeq = O.OrderSeq WHERE O.Status <> N'취소' GROUP BY DATEPART(quarter, O.OrderDate), I.ItemSeq), R AS (SELECT Q, ItemSeq, Amt, ROW_NUMBER() OVER (PARTITION BY Q ORDER BY Amt DESC) AS rn, 100.0 * Amt / SUM(Amt) OVER (PARTITION BY Q) AS Pct FROM S) SELECT R.Q, T.ItemName, R.Amt, ROUND(R.Pct, 1) FROM R JOIN Item T ON T.ItemSeq = R.ItemSeq WHERE R.rn = 1 ORDER BY R.Q;", '비율은 1위만 남기기 전에 계산해야 합니다.', { o: [0] }]);
 
+/* ===== 기초 과정 추가(29~34) ===== */
+st("표 보기", '', '',
+  ["품목 이름 보기", "Item 테이블에서 품목명(ItemName)만 조회하세요. (품목명)", "SELECT ItemName\nFROM Item;", "SELECT 열 FROM 테이블"],
+  ["거래처와 도시", "Cust 테이블에서 거래처명과 도시를 조회하세요. (거래처명, 도시)", "SELECT CustName, City\nFROM Cust;", "열 사이는 쉼표"],
+  ["주문 전체 보기", "Orders 테이블의 모든 열을 조회하세요.", "SELECT *\nFROM Orders;", "모든 열은 *"]);
+st("표 만들기", '', '',
+  ["동호회 표", "동호회 정보를 담을 Club 테이블을 만드세요. 열은 ClubNo(정수, INT)와 ClubName(글자 30자, NVARCHAR(30))입니다.", "CREATE TABLE Club (\n  ClubNo INT,\n  ClubName NVARCHAR(30)\n);", "열 이름 다음에 형식", {"c": "SELECT name AS 열, REPLACE(UPPER(type), ' ', '') AS 형식, CASE WHEN pk > 0 THEN 1 ELSE \"notnull\" END AS 필수, CASE WHEN pk > 0 THEN 1 ELSE 0 END AS 기본키 FROM pragma_table_info('Club')"}],
+  ["회의실 예약 표", "회의실 예약을 담을 Booking 테이블을 만드세요. 열은 BookingNo(INT), RoomName(NVARCHAR(20)), UseDate(날짜, DATE)입니다.", "CREATE TABLE Booking (\n  BookingNo INT,\n  RoomName NVARCHAR(20),\n  UseDate DATE\n);", "날짜 형식은 DATE", {"c": "SELECT name AS 열, REPLACE(UPPER(type), ' ', '') AS 형식, CASE WHEN pk > 0 THEN 1 ELSE \"notnull\" END AS 필수, CASE WHEN pk > 0 THEN 1 ELSE 0 END AS 기본키 FROM pragma_table_info('Booking')"}],
+  ["교육 과정 표", "교육 과정을 담을 Course 테이블을 만드세요. 열은 CourseNo(INT), CourseName(NVARCHAR(50)), Hours(INT)입니다.", "CREATE TABLE Course (\n  CourseNo INT,\n  CourseName NVARCHAR(50),\n  Hours INT\n);", "쉼표로 열 구분", {"c": "SELECT name AS 열, REPLACE(UPPER(type), ' ', '') AS 형식, CASE WHEN pk > 0 THEN 1 ELSE \"notnull\" END AS 필수, CASE WHEN pk > 0 THEN 1 ELSE 0 END AS 기본키 FROM pragma_table_info('Course')"}]);
+st("행 넣기", '', '',
+  ["새 부서 추가", "Dept 테이블에 새 부서를 추가하세요. 부서번호는 8, 부서명은 교육팀, 지역은 서울입니다.", "INSERT INTO Dept (DeptSeq, DeptName, Region)\nVALUES (8, N'교육팀', N'서울');", "글자는 따옴표로 감싸기", {"c": "SELECT * FROM Dept"}],
+  ["새 품목 추가", "Item 테이블에 새 품목을 추가하세요. 품목번호 16, 품목명 태블릿, 분류 노트북, 정가 690000입니다.", "INSERT INTO Item (ItemSeq, ItemName, Category, Price)\nVALUES (16, N'태블릿', N'노트북', 690000);", "숫자는 따옴표 없이", {"c": "SELECT * FROM Item"}],
+  ["메일 주소 등록", "MailList 테이블에 한 건을 추가하세요. 등록번호 37, 이메일 new@mail.com, 등록일 2025-12-15입니다.", "INSERT INTO MailList (MailSeq, Email, RegDate)\nVALUES (37, 'new@mail.com', '2025-12-15');", "날짜도 따옴표로", {"c": "SELECT * FROM MailList"}]);
+st("원하는 행만 보기", '', '',
+  ["서울에 있는 부서", "지역이 서울인 부서의 부서명을 조회하세요. (부서명)", "SELECT DeptName\nFROM Dept\nWHERE Region = N'서울';", "WHERE 열 = 값"],
+  ["사원만 보기", "직급이 사원인 직원의 이름과 입사일을 조회하세요. (이름, 입사일)", "SELECT EmpName, HireDate\nFROM Emp\nWHERE Position = N'사원';", "글자는 따옴표"],
+  ["10만 원 미만 품목", "정가가 100000보다 작은 품목의 품목명과 정가를 조회하세요. (품목명, 정가)", "SELECT ItemName, Price\nFROM Item\nWHERE Price < 100000;", "미만은 <"]);
+st("고치고 지우기", '', '',
+  ["품목 가격 수정", "품목번호가 7인 품목의 정가를 32000으로 고치세요.", "UPDATE Item\nSET Price = 32000\nWHERE ItemSeq = 7;", "UPDATE SET WHERE", {"c": "SELECT ItemSeq, Price FROM Item"}],
+  ["부서 지역 변경", "부서명이 마케팅팀인 부서의 지역을 부산으로 바꾸세요.", "UPDATE Dept\nSET Region = N'부산'\nWHERE DeptName = N'마케팅팀';", "글자는 따옴표", {"c": "SELECT DeptSeq, Region FROM Dept"}],
+  ["취소 주문 삭제", "상태가 취소인 주문을 Orders 테이블에서 삭제하세요.", "DELETE FROM Orders\nWHERE Status = N'취소';", "DELETE FROM WHERE", {"c": "SELECT OrderSeq FROM Orders"}]);
+st("표 구조 다루기", '', '',
+  ["키가 있는 표", "협력사를 담을 Vendor 테이블을 만드세요. VendorNo는 INT이면서 기본 키이고, VendorName은 NVARCHAR(50)이며 빈 값을 허용하지 않습니다.", "CREATE TABLE Vendor (\n  VendorNo INT PRIMARY KEY,\n  VendorName NVARCHAR(50) NOT NULL\n);", "PRIMARY KEY와 NOT NULL", {"c": "SELECT name AS 열, REPLACE(UPPER(type), ' ', '') AS 형식, CASE WHEN pk > 0 THEN 1 ELSE \"notnull\" END AS 필수, CASE WHEN pk > 0 THEN 1 ELSE 0 END AS 기본키 FROM pragma_table_info('Vendor')"}],
+  ["연락처 열 추가", "Cust 테이블에 연락처를 담을 Phone 열을 추가하세요. 형식은 NVARCHAR(20)입니다.", "ALTER TABLE Cust ADD Phone NVARCHAR(20);", "ALTER TABLE 표 ADD 열 형식", {"c": "SELECT name AS 열, REPLACE(UPPER(type), ' ', '') AS 형식, CASE WHEN pk > 0 THEN 1 ELSE \"notnull\" END AS 필수, CASE WHEN pk > 0 THEN 1 ELSE 0 END AS 기본키 FROM pragma_table_info('Cust')"}],
+  ["메일 목록 표 없애기", "더 이상 쓰지 않는 MailList 테이블을 통째로 삭제하세요.", "DROP TABLE MailList;", "DELETE가 아니라 DROP", {"c": "SELECT COUNT(*) AS 남은표 FROM sqlite_master WHERE name = 'MailList'"}]);
+
 if (typeof module !== 'undefined') module.exports = S; else root.STAGES = S;
 })(this);
