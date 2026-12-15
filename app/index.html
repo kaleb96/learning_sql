@@ -184,7 +184,7 @@ document.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
   const take = s => { if (!s.exists) return; const d = s.data(); if ((d.u || 0) > S.u && !(answered && !$('fb').hidden)) { const j = JSON.parse(JSON.stringify(d)); const same = S.cur && j.cur && S.cur.title === j.cur.title; S = { ...S, ...j }; LS.set('sqltier2', JSON.stringify(S)); head(); if (!S.cur) next(); else if (!same) { LS.set('sqltier2-d', ''); show(); } } };
   try { const s = await ref.get(); take(s); synced = true; $('sv').textContent = ''; if (!s.exists || s.data().u < S.u) save(); } catch { $('sv').textContent = '저장된 기록을 읽지 못했습니다. 이 기기에만 저장합니다.'; return; }
   ref.onSnapshot(take, () => { });
-  logs = (h, p, sql, f, r) => db.doc(col + 'a-' + Date.now()).set(JSON.parse(JSON.stringify({ ...h, ask: p.ask, a: p.a, sql: sql.slice(0, 4000), msg: r.ok ? '' : r.msg, summary: (f && f.summary) || '', r: S.r }))).catch(() => { });
+  logs = (h, p, sql, f, r) => db.doc(col + 'a-' + Date.now()).set(JSON.parse(JSON.stringify({ ...h, ask: p.ask, a: p.a, sql: sql.slice(0, 4000), t: Date.now(), msg: r.ok ? '' : r.msg, summary: (f && f.summary) || '', r: S.r }))).catch(() => { });
   // 예약 작업이 남긴 코치 의견: 집중 개념과 점수 보정을 한 번만 반영
   db.doc(col + 'coach').get().then(c => { if (!c.exists) return; const d = c.data(); focus = Array.isArray(d.focus) ? d.focus.map(String).slice(0, 3) : []; if ((d.at || 0) > (S.coachAt || 0)) { const v = clamp(Math.round(+d.adj || 0), -TIER.coachMax, TIER.coachMax); S.coachAt = d.at; S.r = Math.max(0, S.r + v); head(); if (v) $('dl').textContent = `코치 조정 ${v > 0 ? '+' : ''}${v}점`; save(); } }).catch(() => { });
 })();

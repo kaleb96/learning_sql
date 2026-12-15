@@ -13,6 +13,8 @@ description: SQL 티어 연습장을 실행·점검·보정할 때 사용한다.
 ## 실행하면 바로 할 일
 1. `db_whoami`로 id를 얻고 `db_get`으로 `data/users/<id>/state`를 읽어 `state.json`으로 저장한다. version을 기억한다. 없으면 아직 시작 전이므로 `{"r":0,"n":0,"ok":0,"last":"","stat":{},"weak":{},"cur":null}`에서 시작한다.
 2. `node tools/quiz.js show state.json`으로 티어와 지금 문제를 본다. `cur`가 없으면 `app/guidelines/generate.md`와 `app/curriculum.json`대로 현재 단계 문제를 하나 만들어 `verify`를 통과시키고, state에 `cur`와 `u`(현재 시각 ms)를 저장한다.
+   - 첫 줄의 티어, 점수, 정답률은 항상 방금 읽은 state의 값이다. 이전 대화의 값을 쓰지 않는다.
+   - state를 두 번 시도해도 읽지 못하면 `records/README.md`의 레벨을 불러와 "(마지막 저장 기준)"을 붙인다. 그것도 없으면 티어를 확인하지 못했다고 쓴다.
 3. 답변은 아래 모양으로만 보내고 멈춘다. 인사, 설명, 진행 과정은 쓰지 않는다.
 
 > **아이언 3 · 40점** · 최근 20문제 정답률 65%
@@ -29,12 +31,21 @@ description: SQL 티어 연습장을 실행·점검·보정할 때 사용한다.
 2. 답을 `answer.sql`에 그대로 저장하고 `grade`로 채점한다. 눈으로만 판단하지 않는다. "모름"이나 빈 답은 blank로 본다.
 3. `app/guidelines/feedback.md`대로 원인과 점수를 정한다. 올릴지 내릴지는 답의 수준을 보고 직접 판단한다.
 4. 다음 문제를 만든다. 약한 개념이 있으면 세 문제 중 하나는 그 개념으로 낸다. 최근 제목과 겹치지 않게 하고 `verify`를 통과시킨다.
-5. `apply` 결과의 둘째 줄을 state에 `merge`한다(ifVersion 포함). 같은 호출에서 `data/users/<id>/a-<시각ms>`에 `{title, st, concept, ok, cause, d:'YYYY-MM-DD', ask, a, sql, summary, r}`를 `set`한다.
+5. `apply` 결과의 둘째 줄을 state에 `merge`한다(ifVersion 포함). 같은 호출에서 `data/users/<id>/a-<시각ms>`에 `{t: 현재 시각 ms, title, st, concept, ok, cause, delta: 점수 변화, d:'YYYY-MM-DD', ask, a, sql, summary, r}`를 `set`한다.
 6. 한 번에 답한다.
    - **맞으면** `O`와 점수 변화만 쓰고 바로 다음 문제를 보여 준다.
    - **틀리면** 맞은 부분 한 문장 → 고칠 곳 표(구분, 쓴 내용, 고칠 내용) → 왜 틀렸는지 원리 → 고친 쿼리 → 점수 변화 → 다음 문제 순서로 쓴다.
    - 티어가 바뀌면 이유를 한 문장 덧붙인다.
 7. 질문을 하면 문제를 넘기지 말고 질문에 답한다. 힌트를 먼저 주고, 정답은 요청할 때 준다.
+
+## 풀이 기록을 GitHub에 남기기
+저장소가 비공개일 때만 올린다. 이번 실행에서 처음 올리기 전에 `list_repos`로 visibility를 확인하고, public이면 올리지 않은 채 "저장소가 공개 상태라 기록을 올리지 않았습니다"라고 한 줄만 알린다. 사용자가 공개로 올려도 된다고 직접 말했으면 올린다.
+
+한 문제에 한 줄만 남긴다. 제출한 쿼리 전문, 문제 문장, 정답은 올리지 않는다. 실행한 대화에서 사용자가 첫 답을 한 뒤 한 번, 그 뒤로는 10문제마다 한 번 한다. 답변을 먼저 보내고 처리하며, 성공했으면 따로 말하지 않는다.
+1. `git pull --ff-only` 후 `node tools/export.js last`로 마지막 시각을 얻는다.
+2. `db_query`로 컬렉션 `data/users/<id>`에서 `t`가 그 값보다 큰 문서를 `t` 순서로 읽는다. 연습장 화면에서 푼 것도 여기에 포함된다.
+3. `[{t, title, st, concept, ok, cause, delta, r, summary}]`만 `logs.json`(저장소 밖)에 적고 `node tools/export.js add <파일>`을 실행한다.
+4. `records/`만 커밋해 main에 push한다. 메시지는 `기록: YYYY-MM-DD N문제`다. 실패하면 한 번만 다시 시도하고, 그래도 안 되면 한 줄로 알린 뒤 연습을 계속한다. 다음 실행 때 빠진 기록까지 함께 올라간다.
 
 ## 지침 변경 반영
 문제를 먼저 보여 준 뒤, 사용자를 기다리게 하지 않는 범위에서 첫 실행 때 한 번만 한다.
