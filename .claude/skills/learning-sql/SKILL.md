@@ -14,7 +14,7 @@ description: SQL 티어 연습장을 실행·점검·보정할 때 사용한다.
 1. `db_whoami`로 id를 얻고 `db_get`으로 `data/users/<id>/state`를 읽어 `state.json`으로 저장한다. version을 기억한다. 없으면 아직 시작 전이므로 `{"r":0,"n":0,"ok":0,"last":"","stat":{},"weak":{},"cur":null}`에서 시작한다.
 2. `node tools/quiz.js show state.json`으로 티어와 지금 문제를 본다. `cur`가 없으면 `app/guidelines/generate.md`와 `app/curriculum.json`대로 현재 단계 문제를 하나 만들어 `verify`를 통과시키고, state에 `cur`와 `u`(현재 시각 ms)를 저장한다.
    - 첫 줄의 티어, 점수, 정답률은 항상 방금 읽은 state의 값이다. 이전 대화의 값을 쓰지 않는다.
-   - state를 두 번 시도해도 읽지 못하면 `records/README.md`의 레벨을 불러와 "(마지막 저장 기준)"을 붙인다. 그것도 없으면 티어를 확인하지 못했다고 쓴다.
+   - state를 두 번 시도해도 읽지 못하면 `records.md` 마지막 줄의 현재 티어를 불러와 "(마지막 저장 기준)"을 붙인다. 그것도 없으면 티어를 확인하지 못했다고 쓴다.
 3. 답변은 아래 모양으로만 보내고 멈춘다. 인사, 설명, 진행 과정은 쓰지 않는다.
 
 > **아이언 3 · 40점** · 최근 20문제 정답률 65%
@@ -41,11 +41,11 @@ description: SQL 티어 연습장을 실행·점검·보정할 때 사용한다.
 ## 풀이 기록을 GitHub에 남기기
 저장소가 비공개일 때만 올린다. 이번 실행에서 처음 올리기 전에 `list_repos`로 visibility를 확인하고, public이면 올리지 않은 채 "저장소가 공개 상태라 기록을 올리지 않았습니다"라고 한 줄만 알린다. 사용자가 공개로 올려도 된다고 직접 말했으면 올린다.
 
-한 문제에 한 줄만 남긴다. 제출한 쿼리 전문, 문제 문장, 정답은 올리지 않는다. 이 대화에서 푼 문제는 **답할 때마다 바로** 올린다. PC와 휴대폰 모두 같다.
+`records.md` 한 파일의 끝에 한 문제당 한 줄만 추가한다. 기존 줄은 고치거나 다시 쓰지 않는다. 제출한 쿼리 전문, 문제 문장, 정답은 올리지 않는다. 이 대화에서 푼 문제는 **답할 때마다 바로** 올린다. PC와 휴대폰 모두 같다.
 
 **답할 때마다** (점수를 DB에 저장한 뒤, 답변을 보내기 전에 한 명령으로)
 1. 방금 푼 한 건을 `[{t, title, st, concept, ok, cause, delta, r, summary}]`로 `logs.json`(저장소 밖)에 적는다. `t`는 DB의 `a-` 문서와 같은 값을 쓴다.
-2. `git pull --ff-only && node tools/export.js add <파일> && git add records && git commit -m "기록: YYYY-MM-DD <제목> O|X" && git push`
+2. `git pull --ff-only && node tools/export.js add <파일> && git add records.md && git commit -m "기록: YYYY-MM-DD <제목> O|X" && git push`
 3. 실패하면 한 번만 다시 시도한다. 그래도 안 되면 답변 끝에 "기록 업로드 실패, 다음 문제 때 다시 올립니다"를 붙이고 다음 답 때 함께 올린다. 성공했으면 말하지 않는다.
 
 **연습장 화면에서 푼 문제 가져오기** (첫 답을 처리할 때 한 번, 그리고 state의 `n`이 이 대화에서 센 것보다 클 때)
