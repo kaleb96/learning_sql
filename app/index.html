@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>SQL 티어 연습장</title>
+<meta name="claude:search" content="SQL Server 쿼리 문답 연습장입니다. 위에는 티어와 점수, 아래에는 문제와 답안 칸만 있고, 제출하면 실제로 실행해 채점한 뒤 Claude가 틀린 이유를 설명하고 다음 문제를 냅니다. 실력에 따라 문제가 계속 새로 만들어지고 아이언부터 챌린저까지 티어가 오르내리는 SQL 퀴즈, 코딩 테스트 연습 페이지입니다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--t:#544c48;--bg:light-dark(#fff,#151516);--ink:light-dark(#17181a,#f0f0ee);--mut:light-dark(#5a5d62,#a9abae);--line:light-dark(#d9dadd,#37383b);--soft:light-dark(#f3f3f2,#202123);--ac:light-dark(var(--t),color-mix(in srgb,var(--t) 45%,#fff));--ok:light-dark(#0b6b45,#6fd3a5);--no:light-dark(#b3261e,#ff9d94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+h1,h2,h3,p{margin:0}h2{font-size:24px;line-height:1.3}h3{font-size:17px}
+.w{max-width:820px;margin:auto;padding-inline:max(16px,3vw)}
+pre,textarea,td,code{font-family:"JetBrains Mono","D2Coding",Consolas,monospace}
+button{font:600 16px/1.2 inherit;font-family:inherit;min-height:48px;padding:8px 24px;border:1px solid var(--ac);border-radius:6px;background:var(--ac);color:light-dark(#fff,#151516);cursor:pointer}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.mut{color:var(--mut);font-size:14px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--t);color:#fff;transition:background .5s}
+header .w{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 18px;align-items:center;padding-block:18px}
+#em{width:64px;height:72px;grid-row:1/3}h1{font-size:34px;font-weight:700;line-height:1.1;align-self:end}
+#lp{font-size:24px;font-weight:700;align-self:end;font-variant-numeric:tabular-nums}#sub{font-size:14px;align-self:start}#dl{font-size:14px;text-align:right;align-self:start;min-height:1.6em}
+#bar{height:8px;background:#ffffff3d}#bar i{display:block;height:100%;width:0;background:#fff;transition:width .6s}
+</style>
+<header><div class="w"><svg id="em" viewBox="0 0 118 132" aria-hidden="true"></svg><h1 id="tier">아이언 4</h1><span id="lp">0점</span><p id="sub"></p><span id="dl" role="status"></span></div><div id="bar"><i></i></div></header>
+
+<style>
+main{display:grid;gap:16px;padding-block:28px 64px}
+#ask{font-size:19px;white-space:pre-line}
+#tbl{background:var(--soft);border-radius:8px;padding:14px 16px;font-size:15px;display:grid;gap:10px}
+#tbl b{font-weight:700}#tbl span{white-space:nowrap}#tbl code{font-size:14px}
+summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:28px}
+textarea{display:block;width:100%;min-height:190px;resize:vertical;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink);font-size:16px;line-height:1.6;tab-size:2}
+#go{width:100%}
+#fb{display:grid;gap:16px;border-top:1px solid var(--line);padding-top:20px}
+#vd{font-size:22px;font-weight:700}.ok{color:var(--ok)}.no{color:var(--no)}
+#more{display:grid;gap:16px}#more ul{margin:0;padding-left:1.2em;display:grid;gap:6px}
+#more pre{margin:0;background:var(--soft);border-radius:8px;padding:14px 16px;font-size:15px;line-height:1.6;white-space:pre-wrap}
+.sc{overflow-x:auto}table{border-collapse:collapse;font-size:14px;min-width:min(100%,420px)}
+th,td{text-align:left;padding:7px 18px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}.d th,.d td{white-space:nowrap}
+.fx td{font-size:14px;white-space:pre-wrap}.fx td:first-child{font-family:inherit;white-space:nowrap}
+</style>
+<main class="w">
+  <div><p id="meta" class="mut"></p><h2 id="qt">문제를 준비하고 있습니다</h2></div>
+  <p id="ask"></p>
+  <div id="tbl"></div>
+  <textarea id="ed" aria-label="답안" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="쿼리를 쓰고 제출하세요. 모르면 빈칸으로 제출해도 됩니다."></textarea>
+  <button id="go">제출</button>
+  <section id="fb" hidden aria-live="polite"><p id="vd"></p><div id="more"></div><button id="nx">다음 문제</button></section>
+  <p id="sv" class="mut"></p>
+</main>
+
+<script src="engine.js"></script><script src="bank.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const TN = ['아이언', '브론즈', '실버', '골드', '플래티넘', '에메랄드', '다이아몬드', '마스터'], TC = ['#544c48', '#7d4a2a', '#586775', '#866300', '#0f6a70', '#0b6b45', '#2f4fa8', '#76206f'];
+const M = 28, pad = n => String(n).padStart(2, '0'), today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), stName = i => i >= M ? '마스터' : TN[i >> 2] + ' ' + (4 - i % 4);
+const LS = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
+let TIER, CUR, MAP, GEN, FB;
+
+/* ---- 상태: r 점수, n 푼 수, hist 최근 기록, weak 단계별 약점, used 낸 문제 제목, q 대기 문제, cur 지금 문제 ---- */
+let S = { r: 0, n: 0, ok: 0, hist: [], weak: {}, used: [], q: [], cur: null, coachAt: 0, u: 0 }, base = null, ref = null, synced = false, busy = false, again = false, sample = null, answered = false, focus = [];
+try { const j = JSON.parse(LS.get('sqltier2') || 'null'); if (j) S = { ...S, ...j }; } catch { }
+async function save() {
+  S.u = Date.now(); LS.set('sqltier2', JSON.stringify(S)); if (!ref || !synced) return;
+  if (busy) { again = true; return; } busy = true;
+  try { await ref.set(JSON.parse(JSON.stringify({ ...S, tier: stName(stage()) }))); $('sv').textContent = ''; } catch { $('sv').textContent = '기록을 저장하지 못했습니다. 이 기기에는 남아 있으며 다음 제출 때 다시 저장합니다.'; }
+  busy = false; if (again) { again = false; save(); }
+}
+const stage = () => clamp(Math.floor(S.r / TIER.pointsPerStage), 0, M), mlp = () => Math.max(0, Math.round(S.r - M * TIER.pointsPerStage));
+
+function head() {
+  const i = stage(), c = TC[Math.min(i >> 2, 7)], L = mlp(), k = i >= M ? 0 : i % 4 + 1, T = TIER.top, g = i >> 2;
+  document.documentElement.style.setProperty('--t', c);
+  $('em').innerHTML = `<path d="M59 4 112 22v44c0 32-24 52-53 62C30 118 6 98 6 66V22Z" fill="#fff"/><path d="M59 13 104 28v38c0 27-20 44-45 53Z" fill="color-mix(in srgb,${c} 78%,#000)"/><path d="M59 13 14 28v38c0 27 20 44 45 53Z" fill="${c}"/>` + (k ? Array.from({ length: k }, (_, n) => `<path d="M34 ${92 - n * 16} 59 ${78 - n * 16} 84 ${92 - n * 16}v9L59 ${87 - n * 16} 34 ${101 - n * 16}Z" fill="#fff"/>`).join('') : '<path d="m59 34 9 20 22 2-17 14 6 22-20-12-20 12 6-22-17-14 22-2Z" fill="#fff"/>');
+  $('tier').textContent = i < M ? stName(i) : L >= TIER.challenger ? '챌린저' : L >= TIER.grandmaster ? '그랜드마스터' : '마스터';
+  $('lp').textContent = (i < M ? Math.round(S.r - i * TIER.pointsPerStage) : L) + '점';
+  const p = i >= M ? (L >= TIER.challenger ? .03 : L >= TIER.grandmaster ? .1 : T[7]) : T[g] - (T[g] - T[g + 1]) * (i % 4) / 4;
+  $('sub').textContent = `상위 약 ${p >= 10 ? Math.round(p) : +p.toFixed(p < 1 ? 2 : 1)}%(추정) · ${S.n}문제 중 ${S.ok}개 정답` + (S.n < TIER.placementCount ? ` · 배치고사 ${S.n}/${TIER.placementCount}` : '');
+  $('bar').firstElementChild.style.width = (i < M ? (S.r % TIER.pointsPerStage) / TIER.pointsPerStage * 100 : 100) + '%';
+}
+
+/* ---- 실행기 ---- */
+let wk, seq = 0, wait = {};
+const boot = () => { wk = new Worker('worker.js'); wk.onmessage = e => { const w = wait[e.data.id]; if (w) { clearTimeout(w.t); delete wait[e.data.id]; w.f(e.data); } }; wk.onerror = () => { const o = wait; wait = {}; for (const k in o) { clearTimeout(o[k].t); o[k].f({ dead: 1, bad: 'x', ok: false, msg: 'SQL 실행기를 불러오지 못했습니다. 새로고침해 주세요.' }); } }; };
+const call = m => new Promise(f => { const id = ++seq; const t = setTimeout(() => { const o = wait; wait = {}; wk.terminate(); boot(); for (const k in o) { clearTimeout(o[k].t); o[k].f({ bad: '시간 초과', ok: false, msg: '실행이 너무 오래 걸려 중단했습니다. 끝나지 않는 재귀나 연결 조건이 빠진 JOIN이 있는지 확인하세요.' }); } }, 15000); wait[id] = { f, t }; wk.postMessage({ id, ...m }); });
+const clean = p => p && { st: p.st, title: p.title, a: p.a, o: p.o, c: p.c, ask: p.ask, concept: p.concept };
+
+/* ---- 문제 고르기와 만들기 ---- */
+const bank = () => { const all = STAGES.flatMap((s, i) => s.q.map((q, j) => ({ st: MAP[i], j, title: q[0], ask: q[1], a: q[2], o: (q[4] || {}).o || [], c: (q[4] || {}).c || '', concept: s.t }))); const g = stage(), w = x => Math.abs(x.st - g) * 10 + (2 - x.j) + (S.used.includes(x.title) ? 1000 + S.used.lastIndexOf(x.title) : 0); return all.sort((a, b) => w(a) - w(b))[0]; };
+const schemaText = () => Object.entries(Engine.SCHEMA).map(([t, v]) => `${t}(${v.ko}): ` + v.cols.map(c => `${c[0]} ${c[1]} ${c[2]}`).join(', ')).join('\n') + '\nEmp.Position 값: 대표, 팀장, 과장, 사원 / Cust.City: 서울, 부산, 대구, 인천, 광주, 대전, 수원 / Item.Category: 노트북, 모니터, 주변기기, 가구, 소프트웨어 / Dept 7행, Emp 24행, Cust 30행, Item 15행, Orders 190행, OrderItem 약 470행, LoginLog 약 270행(직원 1~12번), MailList 36행. 주문이 없는 거래처, 팔린 적 없는 품목, 직원이 없는 부서, 부서가 없는 대표가 있음.';
+let making = null;
+function make() {
+  if (!sample || making || S.q.length >= 2) return making;
+  const g = stage(), weak = Object.entries(S.weak).filter(([k, v]) => v > 0 && +k <= g).sort((a, b) => b[1] - a[1])[0];
+  const slots = [{ st: g }, weak ? { st: +weak[0], review: true } : { st: g }, { st: Math.min(M, g + 1) }].map(x => ({ ...x, ...CUR[x.st] }));
+  const prompt = GEN + '\n\n# 입력\n## 테이블\n' + schemaText() + '\n\n## slots\n' + JSON.stringify(slots) + '\n\n## recent\n' + JSON.stringify(S.used.slice(-40)) + '\n\n## 최근 틀린 문제\n' + JSON.stringify(S.hist.filter(h => !h.ok).slice(-5).map(h => ({ title: h.title, cause: h.cause, concept: h.concept }))) + (focus.length ? '\n\n## 코치가 정한 집중 개념\n' + JSON.stringify(focus) : '');
+  return making = (async () => {
+    try {
+      const L = await sample.json(prompt, { cache: false });
+      for (const [i, x] of (Array.isArray(L) ? L : []).entries()) {
+        if (!x || typeof x.a !== 'string' || typeof x.ask !== 'string') continue;
+        const p = { st: slots[Math.min(i, 2)].st, concept: String(x.concept || ''), title: String(x.title || '문제').slice(0, 40), ask: x.ask, a: x.a, o: Array.isArray(x.o) ? x.o.filter(Number.isInteger) : [], c: typeof x.c === 'string' ? x.c : '', review: !!slots[Math.min(i, 2)].review };
+        if (S.used.includes(p.title) || S.q.some(q => q.title === p.title)) continue;
+        const v = await call({ op: 'verify', p: clean(p) }); if (!v.bad) S.q.push(p); else console.info('생성 문제 제외:', p.title, v.bad);
+      }
+      save();
+    } catch (e) { if (e && e.code === 'not_granted') { sample = null; $('sv').textContent = 'Claude 사용이 허용되지 않아 준비된 기본 문제로 진행합니다. 새로고침하면 다시 허용할 수 있습니다.'; } }
+    finally { making = null; }
+  })();
+}
+async function next() {
+  const g = stage(); S.q = S.q.filter(p => p.review || Math.abs(p.st - g) <= 1);
+  if (!S.q.length && sample) { $('qt').textContent = '새 문제를 만들고 있습니다'; $('meta').textContent = ''; $('ask').textContent = '보통 10~30초 걸립니다.'; $('tbl').hidden = $('ed').hidden = $('go').hidden = $('fb').hidden = true; scrollTo({ top: 0 }); await Promise.race([make() || 0, new Promise(r => setTimeout(r, 60000))]); }
+  S.cur = S.q.shift() || bank(); LS.set('sqltier2-d', ''); S.used = [...S.used, S.cur.title].slice(-200); save(); show(); make();
+}
+function show() {
+  const p = S.cur; answered = false; $('fb').hidden = true; $('tbl').hidden = $('ed').hidden = $('go').hidden = false; $('go').disabled = false; $('go').textContent = '제출'; $('ed').readOnly = false; $('dl').textContent = '';
+  $('meta').textContent = `${stName(p.st)} 문제${p.review ? ' · 다시 확인하는 개념' : ''}`; $('qt').textContent = p.title; $('ask').textContent = p.ask; $('ed').value = LS.get('sqltier2-d') || '';
+  const T = Engine.tablesIn(p.a + ' ' + (p.c || '')); $('tbl').innerHTML = T.map(t => `<p><b>${t}</b> ${Engine.SCHEMA[t].ko}: ${Engine.SCHEMA[t].cols.map(c => `<span><code>${c[0]}</code> ${c[2]}</span>`).join(', ')}</p>`).join('') + '<details><summary>데이터 미리 보기</summary><div id="pk"></div></details>';
+  $('tbl').querySelector('details').ontoggle = async e => { if (!e.target.open || $('pk').childElementCount) return; const r = await call({ op: 'peek', tables: T }); $('pk').innerHTML = (r.t || []).map((x, i) => `<p class="mut">${T[i]}</p>` + grid(x)).join(''); };
+  scrollTo({ top: 0 });
+}
+const grid = r => `<div class="sc d"><table><tr>${r.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${r.values.map(v => '<tr>' + v.map(x => `<td>${x === null ? 'NULL' : esc(typeof x === 'number' ? +x.toFixed(4) : x)}</td>`).join('') + '</tr>').join('')}</table></div>`;
+
+/* ---- 제출 ---- */
+async function submit() {
+  if (answered || !S.cur) return; const p = S.cur, sql = $('ed').value.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/ /g, ' ').trim();
+  answered = true; $('go').disabled = true; $('go').textContent = '채점 중'; $('ed').readOnly = true;
+  const r = await call({ op: 'grade', sql, p: clean(p) });
+  if (r.dead) { answered = false; $('go').disabled = false; $('go').textContent = '제출'; $('ed').readOnly = false; $('sv').textContent = r.msg; return; }
+  const limit = !r.ok && /^이 연습장에서는/.test(r.msg || ''), boost = S.n < TIER.placementCount ? TIER.placementBoost : 1, from = S.r, old = stage();
+  const set = d => { S.r = Math.max(0, from + d); head(); const v = Math.round(S.r - from); $('dl').textContent = (v > 0 ? '+' : '') + v + '점' + (stage() > old ? ` · ${stName(stage())} 승급` : stage() < old ? ` · ${stName(stage())} 강등` : ''); };
+  const pts = (ok, d) => { const k = ok ? TIER.correct : TIER.wrong, v = Number.isFinite(d) ? clamp(Math.round(d), k.min, k.max) : k.default; return ok ? v * boost : v; };
+  const h = { title: p.title, st: p.st, concept: p.concept || '', ok: r.ok, cause: r.ok ? 'none' : sql ? '' : 'blank', d: today() };
+  S.n++; if (r.ok) S.ok++; S.hist = [...S.hist, h].slice(-80);
+  const weak = k => { S.weak[p.st] = clamp((S.weak[p.st] || 0) + k, 0, 8); }; let wk0 = r.ok ? -1 : 2; weak(wk0);
+  set(pts(r.ok)); $('go').hidden = true; $('fb').hidden = false; $('nx').disabled = false;
+  const vd = (t, c) => { $('vd').textContent = t; $('vd').className = c; }; vd(r.ok ? '정답입니다' : limit ? '확인이 필요합니다' : sql ? '틀렸습니다' : '함께 풀어 보겠습니다', r.ok ? 'ok' : 'no');
+  const cmp = !r.ok && r.want ? `<details><summary>결과 비교</summary>${r.mine && r.mine.columns.length ? `<p class="mut">내 결과 ${r.mine.total}행</p>${grid(r.mine)}` : ''}<p class="mut">정답 결과 ${r.want.total}행</p>${grid(r.want)}</details>` : '';
+  const plain = `<h3>모범 답안</h3><pre>${esc(p.a)}</pre>`;
+  $('more').innerHTML = (r.ok || !sql ? '' : `<p>${esc(r.msg)}</p>`) + (sample ? '<p class="mut">해설을 쓰고 있습니다.</p>' : plain + cmp); save(); $('fb').scrollIntoView({ block: 'nearest' });
+  let f = null;
+  if (sample) try { f = await sample.json(FB + '\n\n# 입력\n' + JSON.stringify({ 현재단계: stName(old), 문제단계: stName(p.st), 문제: p.ask, 정답쿼리: p.a, 학습자의답: sql || '(빈칸)', 채점기: r.ok ? '정답' : '오답: ' + r.msg, 학습자결과: r.mine, 정답결과: r.want, 테이블: Engine.tablesIn(p.a).map(t => t + '(' + Engine.SCHEMA[t].cols.map(c => c[0] + ' ' + c[1]).join(', ') + ')'), history: S.hist.slice(-12, -1) }), { cache: false }); } catch (e) { if (e && e.code === 'not_granted') sample = null; }
+  const stay = S.cur === p && answered;
+  if (f && typeof f === 'object') {
+    let ok = r.ok; if (!r.ok && f.verdict === 'bad_question') { S.n--; S.hist = S.hist.filter(x => x !== h); weak(-wk0); if (stay) { set(0); vd('문제가 모호해 무효로 처리했습니다', ''); } else S.r = Math.max(0, S.r - pts(false)); ok = null; }
+    else { if (limit && f.verdict === 'correct') { ok = h.ok = true; S.ok++; weak(-wk0 - 1); } h.cause = ok ? 'none' : String(f.cause || ''); if (!ok && f.cause === 'typo') weak(-1); const d = pts(ok, f.delta); if (stay) { set(d); if (ok) vd('정답입니다', 'ok'); else if (sql) vd('틀렸습니다', 'no'); } else { S.r = Math.max(0, S.r + d - pts(r.ok)); head(); } }
+    if (stay) $('more').innerHTML = `<p>${esc(f.summary || r.msg)}</p>` + (Array.isArray(f.fixes) && f.fixes.length ? `<div class="sc fx"><table><tr><th>구분</th><th>쓴 내용</th><th>고칠 내용</th></tr>${f.fixes.map(x => `<tr><td>${esc(x.at)}</td><td>${esc(x.from)}</td><td>${esc(x.to)}</td></tr>`).join('')}</table></div>` : '') + (Array.isArray(f.why) && f.why.filter(Boolean).length ? `<ul>${f.why.filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') + (ok ? '' : `<pre>${esc(f.fixed || p.a)}</pre>`) + (f.tip ? `<p><b>${esc(f.tip)}</b></p>` : '') + (ok ? `<details><summary>모범 답안</summary><pre>${esc(p.a)}</pre></details>` : cmp);
+  } else if (stay) $('more').innerHTML = (r.ok || !sql ? '' : `<p>${esc(r.msg)}</p>`) + plain + cmp;
+  h.delta = Math.round(S.r - from); save(); make();
+  if (logs) logs(h, p, sql, f, r);
+}
+let logs = null;
+$('go').onclick = submit; $('nx').onclick = () => { $('nx').disabled = true; next(); };
+$('ed').oninput = () => LS.set('sqltier2-d', $('ed').value);
+document.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!answered) submit(); else if (!$('nx').disabled && !$('fb').hidden) $('nx').click(); } };
+
+/* ---- 시작 ---- */
+(async () => {
+  const get = async (f, j) => { const r = await fetch(f); if (!r.ok) throw new Error(f); return j ? r.json() : r.text(); };
+  try { [TIER, CUR, MAP, GEN, FB] = await Promise.all([get('tier.json', 1), get('curriculum.json', 1), get('bank-map.json', 1), get('guidelines/generate.md'), get('guidelines/feedback.md')]); } catch (e) { $('ask').textContent = '지침 파일을 읽지 못했습니다. 새로고침해 주세요. (' + e.message + ')'; return; }
+  boot(); head(); const first = !!S.cur; if (first) show(); else { S.cur = bank(); S.used.push(S.cur.title); show(); }
+  const slow = setTimeout(() => { $('sv').textContent = '기록 저장소에 연결하는 중입니다. 지금 푸는 내용은 이 기기에 먼저 저장됩니다.'; }, 10000);
+  const use = n => window.claude ? claude.use(n).catch(() => null) : Promise.resolve(null);
+  use('sample').then(s => { sample = s; if (s && S.n) make(); });
+  const [u, db] = await Promise.all([use('user'), use('db')]); let uid = null; try { uid = u && await u.id(); } catch { }
+  clearTimeout(slow); if (!db || !uid) { $('sv').textContent = '기록을 이 기기에만 저장합니다. 다른 기기에서는 이어지지 않습니다.'; return; }
+  const col = 'data/users/' + uid + '/'; ref = db.doc(col + 'state');
+  // 다른 기기에서 더 나중에 저장한 기록이 있으면 그것을 이어받는다
+  const take = s => { if (!s.exists) return; const d = s.data(); if ((d.u || 0) > S.u && !(answered && !$('fb').hidden)) { const j = JSON.parse(JSON.stringify(d)); const same = S.cur && j.cur && S.cur.title === j.cur.title; S = { ...S, ...j }; LS.set('sqltier2', JSON.stringify(S)); head(); if (!S.cur) next(); else if (!same) { LS.set('sqltier2-d', ''); show(); } } };
+  try { const s = await ref.get(); take(s); synced = true; $('sv').textContent = ''; if (!s.exists || s.data().u < S.u) save(); } catch { $('sv').textContent = '저장된 기록을 읽지 못했습니다. 이 기기에만 저장합니다.'; return; }
+  ref.onSnapshot(take, () => { });
+  logs = (h, p, sql, f, r) => db.doc(col + 'a-' + Date.now()).set(JSON.parse(JSON.stringify({ ...h, ask: p.ask, a: p.a, sql: sql.slice(0, 4000), msg: r.ok ? '' : r.msg, summary: (f && f.summary) || '', r: S.r }))).catch(() => { });
+  // 예약 작업이 남긴 코치 의견: 집중 개념과 점수 보정을 한 번만 반영
+  db.doc(col + 'coach').get().then(c => { if (!c.exists) return; const d = c.data(); focus = Array.isArray(d.focus) ? d.focus.map(String).slice(0, 3) : []; if ((d.at || 0) > (S.coachAt || 0)) { const v = clamp(Math.round(+d.adj || 0), -TIER.coachMax, TIER.coachMax); S.coachAt = d.at; S.r = Math.max(0, S.r + v); head(); if (v) $('dl').textContent = `코치 조정 ${v > 0 ? '+' : ''}${v}점`; save(); } }).catch(() => { });
+})();
+}
+</script></body></html>
