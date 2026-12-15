@@ -40,6 +40,7 @@ textarea{display:block;width:100%;min-height:190px;resize:vertical;padding:16px;
 #more pre{margin:0;background:var(--soft);border-radius:8px;padding:14px 16px;font-size:15px;line-height:1.6;white-space:pre-wrap}
 .sc{overflow-x:auto}table{border-collapse:collapse;font-size:14px;min-width:min(100%,420px)}
 th,td{text-align:left;padding:7px 18px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}.d th,.d td{white-space:nowrap}
+#sb{display:grid;gap:12px;font-size:15px;padding-top:8px}#vd.o{font-size:88px;line-height:1;font-weight:700;color:var(--ok)}
 .fx td{font-size:14px;white-space:pre-wrap}.fx td:first-child{font-family:inherit;white-space:nowrap}
 </style>
 <main class="w">
@@ -50,6 +51,7 @@ th,td{text-align:left;padding:7px 18px 7px 0;border-bottom:1px solid var(--line)
   <button id="go">제출</button>
   <section id="fb" hidden aria-live="polite"><p id="vd"></p><div id="more"></div><button id="nx">다음 문제</button></section>
   <p id="sv" class="mut"></p>
+  <details id="st" hidden><summary>내 레벨 지표</summary><div id="sb"></div></details>
 </main>
 
 <script src="engine.js"></script><script src="bank.js"></script>
@@ -63,7 +65,7 @@ const LS = { get(k) { try { return localStorage.getItem(k); } catch { return nul
 let TIER, CUR, MAP, GEN, FB;
 
 /* ---- 상태: r 점수, n 푼 수, hist 최근 기록, weak 단계별 약점, used 낸 문제 제목, q 대기 문제, cur 지금 문제 ---- */
-let S = { r: 0, n: 0, ok: 0, hist: [], weak: {}, used: [], q: [], cur: null, coachAt: 0, u: 0 }, base = null, ref = null, synced = false, busy = false, again = false, sample = null, answered = false, focus = [];
+let S = { r: 0, n: 0, ok: 0, hist: [], last: '', stat: {}, weak: {}, used: [], q: [], cur: null, coachAt: 0, u: 0 }, base = null, ref = null, synced = false, busy = false, again = false, sample = null, answered = false, focus = [];
 try { const j = JSON.parse(LS.get('sqltier2') || 'null'); if (j) S = { ...S, ...j }; } catch { }
 async function save() {
   S.u = Date.now(); LS.set('sqltier2', JSON.stringify(S)); if (!ref || !synced) return;
@@ -73,6 +75,13 @@ async function save() {
 }
 const stage = () => clamp(Math.floor(S.r / TIER.pointsPerStage), 0, M), mlp = () => Math.max(0, Math.round(S.r - M * TIER.pointsPerStage));
 
+const rate = () => { const l = (S.last || '').slice(-20); return l ? Math.round([...l].filter(x => x === '1').length / l.length * 100) : null; };
+const CA = { typo: '철자 실수', syntax: '문법', misread: '조건·열 누락', concept: '개념 이해', blank: '모름' };
+function stats() {
+  const G = TN.map((t, g) => { let n = 0, k = 0; for (const i in S.stat) if (Math.min(+i >> 2, 7) === g) { n += S.stat[i].n; k += S.stat[i].k; } return { t, n, k }; }).filter(x => x.n), c = {}; S.hist.forEach(h => { if (!h.ok && CA[h.cause]) c[h.cause] = (c[h.cause] || 0) + 1; });
+  const top = Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${CA[k]} ${v}회`).join(', '), w = Object.entries(S.weak).filter(x => x[1] >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => CUR[x[0]].t).join(', ');
+  $('st').hidden = !G.length; $('sb').innerHTML = `<div class="sc"><table><tr><th>문제 난이도</th><th>푼 문제</th><th>정답률</th></tr>${G.map(x => `<tr><td>${x.t}</td><td>${x.n}</td><td>${Math.round(x.k / x.n * 100)}%</td></tr>`).join('')}</table></div>` + (top ? `<p>최근 틀린 이유: ${top}</p>` : '') + (w ? `<p>보완할 개념: ${esc(w)}</p>` : '') + '<p class="mut">티어는 푼 문제의 난이도, 정답 여부, 답안에 드러난 이해도를 보고 Claude가 정합니다. 상위 %는 리그 오브 레전드 랭크 분포를 빌린 추정치이며 DB 사용자 통계가 아닙니다.</p>';
+}
 function head() {
   const i = stage(), c = TC[Math.min(i >> 2, 7)], L = mlp(), k = i >= M ? 0 : i % 4 + 1, T = TIER.top, g = i >> 2;
   document.documentElement.style.setProperty('--t', c);
@@ -80,7 +89,7 @@ function head() {
   $('tier').textContent = i < M ? stName(i) : L >= TIER.challenger ? '챌린저' : L >= TIER.grandmaster ? '그랜드마스터' : '마스터';
   $('lp').textContent = (i < M ? Math.round(S.r - i * TIER.pointsPerStage) : L) + '점';
   const p = i >= M ? (L >= TIER.challenger ? .03 : L >= TIER.grandmaster ? .1 : T[7]) : T[g] - (T[g] - T[g + 1]) * (i % 4) / 4;
-  $('sub').textContent = `상위 약 ${p >= 10 ? Math.round(p) : +p.toFixed(p < 1 ? 2 : 1)}%(추정) · ${S.n}문제 중 ${S.ok}개 정답` + (S.n < TIER.placementCount ? ` · 배치고사 ${S.n}/${TIER.placementCount}` : '');
+  $('sub').textContent = `상위 약 ${p >= 10 ? Math.round(p) : +p.toFixed(p < 1 ? 2 : 1)}%(추정)` + (rate() === null ? '' : ` · 최근 ${Math.min(20, S.last.length)}문제 정답률 ${rate()}%`); stats();
   $('bar').firstElementChild.style.width = (i < M ? (S.r % TIER.pointsPerStage) / TIER.pointsPerStage * 100 : 100) + '%';
 }
 
@@ -133,25 +142,25 @@ async function submit() {
   answered = true; $('go').disabled = true; $('go').textContent = '채점 중'; $('ed').readOnly = true;
   const r = await call({ op: 'grade', sql, p: clean(p) });
   if (r.dead) { answered = false; $('go').disabled = false; $('go').textContent = '제출'; $('ed').readOnly = false; $('sv').textContent = r.msg; return; }
-  const limit = !r.ok && /^이 연습장에서는/.test(r.msg || ''), boost = S.n < TIER.placementCount ? TIER.placementBoost : 1, from = S.r, old = stage();
+  const limit = !r.ok && /^이 연습장에서는/.test(r.msg || ''), from = S.r, old = stage();
   const set = d => { S.r = Math.max(0, from + d); head(); const v = Math.round(S.r - from); $('dl').textContent = (v > 0 ? '+' : '') + v + '점' + (stage() > old ? ` · ${stName(stage())} 승급` : stage() < old ? ` · ${stName(stage())} 강등` : ''); };
-  const pts = (ok, d) => { const k = ok ? TIER.correct : TIER.wrong, v = Number.isFinite(d) ? clamp(Math.round(d), k.min, k.max) : k.default; return ok ? v * boost : v; };
+  const pts = (ok, d) => { const k = ok ? TIER.correct : TIER.wrong, v = Number.isFinite(d) ? clamp(Math.round(d), k.min, k.max) : k.default; return v; };
   const h = { title: p.title, st: p.st, concept: p.concept || '', ok: r.ok, cause: r.ok ? 'none' : sql ? '' : 'blank', d: today() };
-  S.n++; if (r.ok) S.ok++; S.hist = [...S.hist, h].slice(-80);
+  S.n++; if (r.ok) S.ok++; S.hist = [...S.hist, h].slice(-30); S.last = ((S.last || '') + (r.ok ? 1 : 0)).slice(-50); const Q = S.stat[p.st] = S.stat[p.st] || { n: 0, k: 0 }; Q.n++; if (r.ok) Q.k++;
   const weak = k => { S.weak[p.st] = clamp((S.weak[p.st] || 0) + k, 0, 8); }; let wk0 = r.ok ? -1 : 2; weak(wk0);
   set(pts(r.ok)); $('go').hidden = true; $('fb').hidden = false; $('nx').disabled = false;
-  const vd = (t, c) => { $('vd').textContent = t; $('vd').className = c; }; vd(r.ok ? '정답입니다' : limit ? '확인이 필요합니다' : sql ? '틀렸습니다' : '함께 풀어 보겠습니다', r.ok ? 'ok' : 'no');
+  const vd = (t, c) => { $('vd').textContent = t; $('vd').className = c; }; vd(r.ok ? 'O' : limit ? '확인이 필요합니다' : sql ? '틀렸습니다' : '이렇게 풀면 됩니다', r.ok ? 'o' : 'no');
   const cmp = !r.ok && r.want ? `<details><summary>결과 비교</summary>${r.mine && r.mine.columns.length ? `<p class="mut">내 결과 ${r.mine.total}행</p>${grid(r.mine)}` : ''}<p class="mut">정답 결과 ${r.want.total}행</p>${grid(r.want)}</details>` : '';
   const plain = `<h3>모범 답안</h3><pre>${esc(p.a)}</pre>`;
-  $('more').innerHTML = (r.ok || !sql ? '' : `<p>${esc(r.msg)}</p>`) + (sample ? '<p class="mut">해설을 쓰고 있습니다.</p>' : plain + cmp); save(); $('fb').scrollIntoView({ block: 'nearest' });
+  $('more').innerHTML = r.ok ? '' : (sql ? `<p>${esc(r.msg)}</p>` : '') + (sample ? '<p class="mut">해설을 쓰고 있습니다.</p>' : plain + cmp); save(); $('fb').scrollIntoView({ block: 'nearest' });
   let f = null;
-  if (sample) try { f = await sample.json(FB + '\n\n# 입력\n' + JSON.stringify({ 현재단계: stName(old), 문제단계: stName(p.st), 문제: p.ask, 정답쿼리: p.a, 학습자의답: sql || '(빈칸)', 채점기: r.ok ? '정답' : '오답: ' + r.msg, 학습자결과: r.mine, 정답결과: r.want, 테이블: Engine.tablesIn(p.a).map(t => t + '(' + Engine.SCHEMA[t].cols.map(c => c[0] + ' ' + c[1]).join(', ') + ')'), history: S.hist.slice(-12, -1) }), { cache: false }); } catch (e) { if (e && e.code === 'not_granted') sample = null; }
+  if (sample) try { f = await sample.json(FB + '\n\n# 입력\n' + JSON.stringify({ 현재단계: stName(old), 문제단계: stName(p.st), 문제: p.ask, 정답쿼리: p.a, 학습자의답: sql || '(빈칸)', 채점기: r.ok ? '정답' : '오답: ' + r.msg, 학습자결과: r.mine, 정답결과: r.want, 테이블: Engine.tablesIn(p.a).map(t => t + '(' + Engine.SCHEMA[t].cols.map(c => c[0] + ' ' + c[1]).join(', ') + ')'), history: S.hist.slice(-12, -1), 최근20정답률: rate(), 단계별: S.stat }), { cache: false }); } catch (e) { if (e && e.code === 'not_granted') sample = null; }
   const stay = S.cur === p && answered;
   if (f && typeof f === 'object') {
-    let ok = r.ok; if (!r.ok && f.verdict === 'bad_question') { S.n--; S.hist = S.hist.filter(x => x !== h); weak(-wk0); if (stay) { set(0); vd('문제가 모호해 무효로 처리했습니다', ''); } else S.r = Math.max(0, S.r - pts(false)); ok = null; }
-    else { if (limit && f.verdict === 'correct') { ok = h.ok = true; S.ok++; weak(-wk0 - 1); } h.cause = ok ? 'none' : String(f.cause || ''); if (!ok && f.cause === 'typo') weak(-1); const d = pts(ok, f.delta); if (stay) { set(d); if (ok) vd('정답입니다', 'ok'); else if (sql) vd('틀렸습니다', 'no'); } else { S.r = Math.max(0, S.r + d - pts(r.ok)); head(); } }
-    if (stay) $('more').innerHTML = `<p>${esc(f.summary || r.msg)}</p>` + (Array.isArray(f.fixes) && f.fixes.length ? `<div class="sc fx"><table><tr><th>구분</th><th>쓴 내용</th><th>고칠 내용</th></tr>${f.fixes.map(x => `<tr><td>${esc(x.at)}</td><td>${esc(x.from)}</td><td>${esc(x.to)}</td></tr>`).join('')}</table></div>` : '') + (Array.isArray(f.why) && f.why.filter(Boolean).length ? `<ul>${f.why.filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') + (ok ? '' : `<pre>${esc(f.fixed || p.a)}</pre>`) + (f.tip ? `<p><b>${esc(f.tip)}</b></p>` : '') + (ok ? `<details><summary>모범 답안</summary><pre>${esc(p.a)}</pre></details>` : cmp);
-  } else if (stay) $('more').innerHTML = (r.ok || !sql ? '' : `<p>${esc(r.msg)}</p>`) + plain + cmp;
+    let ok = r.ok; if (!r.ok && f.verdict === 'bad_question') { S.n--; Q.n--; S.last = S.last.slice(0, -1); S.hist = S.hist.filter(x => x !== h); weak(-wk0); if (stay) { set(0); vd('문제가 모호해 무효로 처리했습니다', ''); } else S.r = Math.max(0, S.r - pts(false)); ok = null; }
+    else { if (limit && f.verdict === 'correct') { ok = h.ok = true; S.ok++; Q.k++; S.last = S.last.slice(0, -1) + '1'; weak(-wk0 - 1); } h.cause = ok ? 'none' : String(f.cause || ''); if (!ok && f.cause === 'typo') weak(-1); const d = pts(ok, f.delta); if (stay) { set(d); if (ok) vd('O', 'o'); else if (sql) vd('틀렸습니다', 'no'); } else { S.r = Math.max(0, S.r + d - pts(r.ok)); head(); } }
+    if (stay) $('more').innerHTML = ok ? '' : `<p>${esc(f.summary || r.msg)}</p>` + (Array.isArray(f.fixes) && f.fixes.length ? `<div class="sc fx"><table><tr><th>구분</th><th>쓴 내용</th><th>고칠 내용</th></tr>${f.fixes.map(x => `<tr><td>${esc(x.at)}</td><td>${esc(x.from)}</td><td>${esc(x.to)}</td></tr>`).join('')}</table></div>` : '') + (Array.isArray(f.why) && f.why.filter(Boolean).length ? `<ul>${f.why.filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') + `<pre>${esc(f.fixed || p.a)}</pre>` + (f.tip ? `<p><b>${esc(f.tip)}</b></p>` : '') + cmp;
+  } else if (stay && !r.ok) $('more').innerHTML = (sql ? `<p>${esc(r.msg)}</p>` : '') + plain + cmp;
   h.delta = Math.round(S.r - from); save(); make();
   if (logs) logs(h, p, sql, f, r);
 }

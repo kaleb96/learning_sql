@@ -1,14 +1,12 @@
 {
  "pointsPerStage": 100,
- "placementCount": 10,
- "placementBoost": 3,
  "correct": {
-  "min": 15,
-  "max": 40,
-  "default": 22
+  "min": 10,
+  "max": 120,
+  "default": 25
  },
  "wrong": {
-  "min": -25,
+  "min": -60,
   "max": -3,
   "default": -12
  },
