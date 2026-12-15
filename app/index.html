@@ -110,14 +110,15 @@ let making = null;
 function make() {
   if (!sample || making || S.q.length >= 2) return making;
   const g = stage(), weak = Object.entries(S.weak).filter(([k, v]) => v > 0 && +k <= g).sort((a, b) => b[1] - a[1])[0];
-  const slots = [{ st: g }, weak ? { st: +weak[0], review: true } : { st: g }, { st: g, kind: 'concept' }, { st: g < TIER.basicStages ? g : Math.min(M, g + 1) }].map(x => x.kind ? { ...x, know: CUR[x.st].know } : ({ ...x, t: CUR[x.st].t, need: CUR[x.st].need, hard: CUR[x.st].hard, learned: CUR.slice(0, x.st).map(c => c.t) }));
+  const slots = [{ st: g }, weak ? { st: +weak[0], review: true } : { st: g }, { st: g < TIER.basicStages ? g : Math.min(M, g + 1) }].reduce((a, x) => { const k = Rank.pick(TIER, CUR, S.r, [...S.hist, ...S.q, ...a]); a.push(k.kind === 'concept' ? { ...k, concept: k.know } : x); return a; }, []).map(x => x.kind ? x : ({ ...x, t: CUR[x.st].t, need: CUR[x.st].need, hard: CUR[x.st].hard, learned: CUR.slice(0, x.st).map(c => c.t) }));
   const prompt = GEN + '\n\n# 입력\n## 테이블\n' + schemaText() + '\n\n## slots\n' + JSON.stringify(slots) + '\n\n## recent\n' + JSON.stringify(S.used.slice(-40)) + '\n\n## 최근 틀린 문제\n' + JSON.stringify(S.hist.filter(h => !h.ok).slice(-5).map(h => ({ title: h.title, cause: h.cause, concept: h.concept }))) + (focus.length ? '\n\n## 코치가 정한 집중 개념\n' + JSON.stringify(focus) : '');
   return making = (async () => {
     try {
       const L = await sample.json(prompt, { cache: false });
       for (const [i, x] of (Array.isArray(L) ? L : []).entries()) {
         const sl = slots[Math.min(i, slots.length - 1)];
-        if (x && x.kind === 'concept') { if (typeof x.ask === 'string' && typeof x.a === 'string' && Array.isArray(x.keys) && x.keys.length && !S.used.includes(x.title)) S.q.push({ kind: 'concept', st: sl.st, concept: String(x.concept || ''), title: String(x.title || '개념 문제').slice(0, 40), ask: x.ask, a: x.a, keys: x.keys.map(String).slice(0, 4) }); continue; }
+        if ((x && x.kind === 'concept') !== (sl.kind === 'concept')) continue;
+        if (x && x.kind === 'concept') { if (typeof x.ask === 'string' && typeof x.a === 'string' && Array.isArray(x.keys) && x.keys.length && !S.used.includes(x.title)) S.q.push({ kind: 'concept', st: sl.st, concept: sl.know || String(x.concept || ''), title: String(x.title || '개념 문제').slice(0, 40), ask: x.ask, a: x.a, keys: x.keys.map(String).slice(0, 4) }); continue; }
         if (!x || typeof x.a !== 'string' || typeof x.ask !== 'string') continue;
         const p = { st: sl.st, concept: String(x.concept || ''), title: String(x.title || '문제').slice(0, 40), ask: x.ask, a: x.a, o: Array.isArray(x.o) ? x.o.filter(Number.isInteger) : [], c: typeof x.c === 'string' ? x.c : '', review: !!sl.review };
         if (S.used.includes(p.title) || S.q.some(q => q.title === p.title)) continue;

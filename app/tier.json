@@ -26,5 +26,6 @@
  "topNote": "리그 오브 레전드 솔로 랭크 2026년 10월 분포를 눈금으로 빌린 추정치",
  "basicStages": 8,
  "guard": 3,
- "demoteTo": 75
+ "demoteTo": 75,
+ "conceptRate": 0.3
 }

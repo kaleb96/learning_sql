@@ -10,5 +10,13 @@ function move(T, r, guard, ok, d) {
   if (guard > 0) return { r: i * 100, guard: guard - 1, held: 1 };
   return i === 0 ? { r: 0, guard: 0 } : { r: (i - 1) * 100 + T.demoteTo, guard: 0, down: 1 };
 }
-const api = { M, stage, lp, move }; if (typeof module !== 'undefined') module.exports = api; else root.Rank = api;
+// 다음 문제의 종류를 난수로 정한다. conceptRate 확률로 개념 문제, 세 번 연속은 나오지 않는다.
+// 주제는 현재 단계에서 70%, 이미 지난 단계에서 30%로 고르고 최근에 낸 주제는 피한다
+function pick(T, C, r, recent, rnd = Math.random) {
+  const k = recent || [], g = stage(r), two = k.slice(-2).length === 2 && k.slice(-2).every(x => x.kind === 'concept');
+  if (two || rnd() >= T.conceptRate) return { kind: 'sql', st: g };
+  const st = g > 0 && rnd() < .3 ? Math.floor(rnd() * g) : g, used = new Set(k.map(x => x.concept)), L = C[st].know.filter(x => !used.has(x)), P = L.length ? L : C[st].know;
+  return { kind: 'concept', st, know: P[Math.floor(rnd() * P.length)] };
+}
+const api = { M, stage, lp, move, pick }; if (typeof module !== 'undefined') module.exports = api; else root.Rank = api;
 })(this);
