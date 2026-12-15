@@ -12,7 +12,8 @@ SQL Server 쿼리를 문답으로 연습하며 티어를 올리는 연습장입�
 | 문제 난이도, 문장, 형식 | `app/guidelines/generate.md` |
 | 해설 방식, 원인 분류, 점수 기준 | `app/guidelines/feedback.md` |
 | 단계별 개념과 요구 수준(29단계) | `app/curriculum.json` |
-| 승급 점수, 점수 범위, 마스터 이후 기준 | `app/tier.json` |
+| 점수 범위, 승급 보호, 마스터 이후 기준 | `app/tier.json` |
+| 승급·강등 규칙 | `app/rank.js` |
 | 화면 | `app/index.html` |
 | 대화에서 풀 때의 진행 방식 | `.claude/skills/learning-sql/SKILL.md`, `tools/quiz.js` |
 | 연습 데이터, 실행·채점 | `app/engine.js`, `app/worker.js` |

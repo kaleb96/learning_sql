@@ -1,17 +1,16 @@
 {
  "v": 2,
- "pointsPerStage": 100,
  "correct": {
-  "min": 10,
-  "max": 120,
-  "default": 25
+  "min": 12,
+  "max": 25,
+  "default": 18
  },
  "wrong": {
-  "min": -60,
-  "max": -3,
-  "default": -12
+  "min": -18,
+  "max": -4,
+  "default": -10
  },
- "coachMax": 100,
+ "coachMax": 30,
  "grandmaster": 200,
  "challenger": 500,
  "top": [
@@ -26,5 +25,6 @@
  ],
  "topNote": "리그 오브 레전드 솔로 랭크 2026년 10월 분포를 눈금으로 빌린 추정치",
  "basicStages": 8,
- "basicMax": 34
+ "guard": 3,
+ "demoteTo": 75
 }

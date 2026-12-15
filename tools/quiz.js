@@ -3,10 +3,10 @@
 //   node tools/quiz.js verify problem.json                 새 문제 검사(문제 하나 또는 배열)
 //   node tools/quiz.js grade state.json answer.sql         채점
 //   node tools/quiz.js apply state.json <ok|no> <원인> <점수> next.json   DB에 merge할 내용 출력
-const fs = require('fs'), A = fs.existsSync(__dirname + '/../app/engine.js') ? __dirname + '/../app/' : __dirname + '/../', E = require(A + 'engine.js'), T = require(A + 'tier.json'), C = require(A + 'curriculum.json');
+const fs = require('fs'), A = fs.existsSync(__dirname + '/../app/engine.js') ? __dirname + '/../app/' : __dirname + '/../', E = require(A + 'engine.js'), K = require(A + 'rank.js'), T = require(A + 'tier.json'), C = require(A + 'curriculum.json');
 const [, , op, f, ...x] = process.argv, J = p => JSON.parse(fs.readFileSync(p, 'utf8')), cl = (v, a, b) => Math.min(b, Math.max(a, v));
-const TN = ['아이언', '브론즈', '실버', '골드', '플래티넘', '에메랄드', '다이아몬드'], st = r => cl(Math.floor(r / T.pointsPerStage), 0, 28);
-const tier = r => { const i = st(r), L = Math.round(r - i * T.pointsPerStage); return (i < 28 ? TN[i >> 2] + ' ' + (4 - i % 4) : L >= T.challenger ? '챌린저' : L >= T.grandmaster ? '그랜드마스터' : '마스터') + ' ' + L + '점'; };
+const TN = ['아이언', '브론즈', '실버', '골드', '플래티넘', '에메랄드', '다이아몬드'], st = K.stage;
+const tier = r => { const i = st(r), L = K.lp(r); return (i < 28 ? TN[i >> 2] + ' ' + (4 - i % 4) : L >= T.challenger ? '챌린저' : L >= T.grandmaster ? '그랜드마스터' : '마스터') + ' ' + L + '점'; };
 require(A + 'sql-asm.js')().then(SQL => {
   if (op === 'verify') { for (const p of [].concat(J(f))) console.log(p.title + ': ' + (E.verify(SQL, p) || '통과')); return; }
   const S = J(f); if (S.v !== T.v) Object.assign(S, { cur: null, weak: {}, stat: {}, 새교육과정: true });
@@ -19,9 +19,9 @@ require(A + 'sql-asm.js')().then(SQL => {
     console.log(JSON.stringify({ ...r, 정답결과: one(p.a), 정답쿼리: p.a })); return;
   }
   if (op === 'apply') {
-    const ok = x[0] === 'ok', k = ok ? T.correct : T.wrong, d = cl(Math.round(+x[2]), k.min, ok && st(S.r || 0) < T.basicStages ? T.basicMax : k.max), next = J(x[3]), m = E.verify(SQL, next); if (m) { console.error('다음 문제 검사 실패: ' + m); process.exit(1); }
-    const r = Math.max(0, (S.r || 0) + d), q = (S.stat || {})[p.st] || { n: 0, k: 0 }, w = (S.weak || {})[p.st] || 0;
-    console.log(JSON.stringify({ 이전: tier(S.r || 0), 이후: tier(r), 점수: r - (S.r || 0) }));
-    console.log(JSON.stringify({ r, n: (S.n || 0) + 1, ok: (S.ok || 0) + (ok ? 1 : 0), last: ((S.last || '') + (ok ? 1 : 0)).slice(-50), stat: { [p.st]: { n: q.n + 1, k: q.k + (ok ? 1 : 0) } }, weak: { [p.st]: cl(w + (ok ? -1 : x[1] === 'typo' ? 1 : 2), 0, 8) }, cur: next, tier: tier(r), v: T.v, q: [], u: Date.now() }));
+    const ok = x[0] === 'ok', mv = K.move(T, S.r || 0, S.guard, ok, +x[2]), next = J(x[3]), m = E.verify(SQL, next); if (m) { console.error('다음 문제 검사 실패: ' + m); process.exit(1); }
+    const r = mv.r, q = (S.stat || {})[p.st] || { n: 0, k: 0 }, w = (S.weak || {})[p.st] || 0;
+    console.log(JSON.stringify({ 이전: tier(S.r || 0), 이후: tier(r), 변화: mv.up ? '승급' : mv.down ? '강등' : mv.held ? '승급 보호로 유지' : r - (S.r || 0) + '점', 강등위기: !ok && !mv.down && !mv.guard && st(r) > 0 && K.lp(r) === 0 }));
+    console.log(JSON.stringify({ r, guard: mv.guard, n: (S.n || 0) + 1, ok: (S.ok || 0) + (ok ? 1 : 0), last: ((S.last || '') + (ok ? 1 : 0)).slice(-50), stat: { [p.st]: { n: q.n + 1, k: q.k + (ok ? 1 : 0) } }, weak: { [p.st]: cl(w + (ok ? -1 : x[1] === 'typo' ? 1 : 2), 0, 8) }, cur: next, tier: tier(r), v: T.v, q: [], u: Date.now() }));
   }
 });

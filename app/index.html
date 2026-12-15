@@ -56,7 +56,7 @@ th,td{text-align:left;padding:7px 18px 7px 0;border-bottom:1px solid var(--line)
   <details id="st" hidden><summary>내 레벨 지표</summary><div id="sb"></div></details>
 </main>
 
-<script src="engine.js"></script><script src="bank.js"></script>
+<script src="engine.js"></script><script src="rank.js"></script><script src="bank.js"></script>
 <script>
 {
 const $ = i => document.getElementById(i), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -77,7 +77,7 @@ async function save() {
 }
 // 커리큘럼이 바뀌면 예전 단계 기준으로 만든 문제와 약점은 버린다
 const mig = () => { if (S.v === TIER.v) return false; Object.assign(S, { v: TIER.v, q: [], cur: null, weak: {}, stat: {} }); LS.set('sqltier2-d', ''); return true; };
-const stage = () => clamp(Math.floor(S.r / TIER.pointsPerStage), 0, M), mlp = () => Math.max(0, Math.round(S.r - M * TIER.pointsPerStage));
+const stage = () => Rank.stage(S.r), mlp = () => Rank.lp(S.r);
 
 const rate = () => { const l = (S.last || '').slice(-20); return l ? Math.round([...l].filter(x => x === '1').length / l.length * 100) : null; };
 const CA = { typo: '철자 실수', syntax: '문법', misread: '조건·열 누락', concept: '개념 이해', blank: '모름' };
@@ -91,10 +91,10 @@ function head() {
   document.documentElement.style.setProperty('--t', c);
   $('em').innerHTML = `<path d="M59 4 112 22v44c0 32-24 52-53 62C30 118 6 98 6 66V22Z" fill="#fff"/><path d="M59 13 104 28v38c0 27-20 44-45 53Z" fill="color-mix(in srgb,${c} 78%,#000)"/><path d="M59 13 14 28v38c0 27 20 44 45 53Z" fill="${c}"/>` + (k ? Array.from({ length: k }, (_, n) => `<path d="M34 ${92 - n * 16} 59 ${78 - n * 16} 84 ${92 - n * 16}v9L59 ${87 - n * 16} 34 ${101 - n * 16}Z" fill="#fff"/>`).join('') : '<path d="m59 34 9 20 22 2-17 14 6 22-20-12-20 12 6-22-17-14 22-2Z" fill="#fff"/>');
   $('tier').textContent = i < M ? stName(i) : L >= TIER.challenger ? '챌린저' : L >= TIER.grandmaster ? '그랜드마스터' : '마스터';
-  $('lp').textContent = (i < M ? Math.round(S.r - i * TIER.pointsPerStage) : L) + '점';
+  $('lp').textContent = L + '점';
   const p = i >= M ? (L >= TIER.challenger ? .03 : L >= TIER.grandmaster ? .1 : T[7]) : T[g] - (T[g] - T[g + 1]) * (i % 4) / 4;
   $('sub').textContent = `상위 약 ${p >= 10 ? Math.round(p) : +p.toFixed(p < 1 ? 2 : 1)}%(추정)` + (rate() === null ? '' : ` · 최근 ${Math.min(20, S.last.length)}문제 정답률 ${rate()}%`); stats();
-  $('bar').firstElementChild.style.width = (i < M ? (S.r % TIER.pointsPerStage) / TIER.pointsPerStage * 100 : 100) + '%';
+  $('bar').firstElementChild.style.width = (i < M ? L : 100) + '%';
 }
 
 /* ---- 실행기 ---- */
@@ -104,7 +104,7 @@ const call = m => new Promise(f => { const id = ++seq; const t = setTimeout(() =
 const clean = p => p && { st: p.st, title: p.title, a: p.a, o: p.o, c: p.c, ask: p.ask, concept: p.concept };
 
 /* ---- 문제 고르기와 만들기 ---- */
-const bank = () => { const all = STAGES.flatMap((s, i) => s.q.map((q, j) => ({ st: MAP[i], j, title: q[0], ask: q[1], a: q[2], o: (q[4] || {}).o || [], c: (q[4] || {}).c || '', concept: s.t }))); const g = stage(), w = x => Math.abs(x.st - g) * 10 + x.j + (S.used.includes(x.title) ? 1000 + S.used.lastIndexOf(x.title) : 0); return all.sort((a, b) => w(a) - w(b))[0]; };
+const bank = (g = stage()) => { const all = STAGES.flatMap((s, i) => s.q.map((q, j) => ({ st: MAP[i], j, title: q[0], ask: q[1], a: q[2], o: (q[4] || {}).o || [], c: (q[4] || {}).c || '', concept: s.t }))); const w = x => Math.abs(x.st - g) * 10 + x.j + (S.used.includes(x.title) ? 1000 + S.used.lastIndexOf(x.title) : 0); return all.sort((a, b) => w(a) - w(b))[0]; };
 const schemaText = () => Object.entries(Engine.SCHEMA).map(([t, v]) => `${t}(${v.ko}): ` + v.cols.map(c => `${c[0]} ${c[1]} ${c[2]}`).join(', ')).join('\n') + '\nEmp.Position 값: 대표, 팀장, 과장, 사원 / Cust.City: 서울, 부산, 대구, 인천, 광주, 대전, 수원 / Item.Category: 노트북, 모니터, 주변기기, 가구, 소프트웨어 / Dept 7행, Emp 24행, Cust 30행, Item 15행, Orders 190행, OrderItem 약 470행, LoginLog 약 270행(직원 1~12번), MailList 36행. 주문이 없는 거래처, 팔린 적 없는 품목, 직원이 없는 부서, 부서가 없는 대표가 있음.';
 let making = null;
 function make() {
@@ -127,9 +127,11 @@ function make() {
   })();
 }
 async function next() {
-  const g = stage(); S.q = S.q.filter(p => p.review || Math.abs(p.st - g) <= 1);
-  if (!S.q.length && sample) { $('qt').textContent = '새 문제를 만들고 있습니다'; $('meta').textContent = ''; $('ask').textContent = '보통 10~30초 걸립니다.'; $('les').hidden = $('tbl').hidden = $('ed').hidden = $('go').hidden = $('fb').hidden = true; scrollTo({ top: 0 }); await Promise.race([make() || 0, new Promise(r => setTimeout(r, 60000))]); }
-  S.cur = S.q.shift() || bank(); LS.set('sqltier2-d', ''); S.used = [...S.used, S.cur.title].slice(-200); save(); show(); make();
+  const g = stage(), easy = S.easy; S.easy = false;
+  // 모르겠다, 어렵다고 하면 미리 만든 문제를 버리고 한 단계 쉬운 문제를 바로 한 번 낸다. 티어는 점수 규칙대로만 움직인다
+  S.q = easy ? [] : S.q.filter(p => p.review || Math.abs(p.st - g) <= 1);
+  if (!S.q.length && sample && !easy) { $('qt').textContent = '새 문제를 만들고 있습니다'; $('meta').textContent = ''; $('ask').textContent = '보통 10~30초 걸립니다.'; $('les').hidden = $('tbl').hidden = $('ed').hidden = $('go').hidden = $('fb').hidden = true; scrollTo({ top: 0 }); await Promise.race([make() || 0, new Promise(r => setTimeout(r, 60000))]); }
+  S.cur = S.q.shift() || bank(easy ? Math.max(0, g - 1) : g); LS.set('sqltier2-d', ''); S.used = [...S.used, S.cur.title].slice(-200); save(); show(); make();
 }
 function show() {
   const p = S.cur; answered = false; $('fb').hidden = true; $('tbl').hidden = $('ed').hidden = $('go').hidden = false; $('go').disabled = false; $('go').textContent = '제출'; $('ed').readOnly = false; $('dl').textContent = '';
@@ -143,17 +145,19 @@ const grid = r => `<div class="sc d"><table><tr>${r.columns.map(c => `<th>${esc(
 
 /* ---- 제출 ---- */
 async function submit() {
-  if (answered || !S.cur) return; const p = S.cur, sql = $('ed').value.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/ /g, ' ').trim();
+  if (answered || !S.cur) return; const p = S.cur, raw = $('ed').value.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/ /g, ' ').trim(), hard = /모르|모름|몰라|어려|어렵/.test(raw) && !/select|insert|create|update|delete|alter|drop/i.test(raw), sql = hard ? '' : raw;
   answered = true; $('go').disabled = true; $('go').textContent = '채점 중'; $('ed').readOnly = true;
   const r = await call({ op: 'grade', sql, p: clean(p) });
   if (r.dead) { answered = false; $('go').disabled = false; $('go').textContent = '제출'; $('ed').readOnly = false; $('sv').textContent = r.msg; return; }
   const limit = !r.ok && /^이 연습장에서는/.test(r.msg || ''), from = S.r, old = stage();
-  const set = d => { S.r = Math.max(0, from + d); head(); const v = Math.round(S.r - from); $('dl').textContent = (v > 0 ? '+' : '') + v + '점' + (stage() > old ? ` · ${stName(stage())} 승급` : stage() < old ? ` · ${stName(stage())} 강등` : ''); };
-  const pts = (ok, d) => { const k = ok ? TIER.correct : TIER.wrong, v = Number.isFinite(d) ? clamp(Math.round(d), k.min, k.max) : k.default; return ok && old < TIER.basicStages ? Math.min(v, TIER.basicMax) : v; };
+  const g0 = S.guard || 0, set = (ok, d) => {
+    const m = ok === null ? { r: from, guard: g0 } : Rank.move(TIER, from, g0, ok, d); S.r = m.r; S.guard = m.guard; head(); const v = m.up || m.down ? 0 : Math.round(m.r - from);
+    $('dl').textContent = m.up ? `${stName(stage())} 승급` : m.down ? `${stName(stage())} 강등` : m.held ? '승급 보호' : (v > 0 ? '+' : '') + v + '점' + (ok === false && old > 0 && !Rank.lp(m.r) && !m.guard ? ' · 다음에 틀리면 강등' : '');
+  };
   const h = { title: p.title, st: p.st, concept: p.concept || '', ok: r.ok, cause: r.ok ? 'none' : sql ? '' : 'blank', d: today() };
   S.n++; if (r.ok) S.ok++; S.hist = [...S.hist, h].slice(-30); S.last = ((S.last || '') + (r.ok ? 1 : 0)).slice(-50); const Q = S.stat[p.st] = S.stat[p.st] || { n: 0, k: 0 }; Q.n++; if (r.ok) Q.k++;
   const weak = k => { S.weak[p.st] = clamp((S.weak[p.st] || 0) + k, 0, 8); }; let wk0 = r.ok ? -1 : 2; weak(wk0);
-  set(pts(r.ok)); $('go').hidden = true; $('fb').hidden = false; $('nx').disabled = false;
+  S.easy = !r.ok && !sql; set(r.ok); $('go').hidden = true; $('fb').hidden = false; $('nx').disabled = false;
   const vd = (t, c) => { $('vd').textContent = t; $('vd').className = c; }; vd(r.ok ? 'O' : limit ? '확인이 필요합니다' : sql ? '틀렸습니다' : '이렇게 풀면 됩니다', r.ok ? 'o' : 'no');
   const cmp = !r.ok && r.want ? `<details><summary>결과 비교</summary>${r.mine && r.mine.columns.length ? `<p class="mut">내 결과 ${r.mine.total}행</p>${grid(r.mine)}` : ''}<p class="mut">정답 결과 ${r.want.total}행</p>${grid(r.want)}</details>` : '';
   const plain = `<h3>모범 답안</h3><pre>${esc(p.a)}</pre>`;
@@ -162,8 +166,8 @@ async function submit() {
   if (sample) try { f = await sample.json(FB + '\n\n# 입력\n' + JSON.stringify({ 현재단계: stName(old), 문제단계: stName(p.st), 문제: p.ask, 정답쿼리: p.a, 학습자의답: sql || '(빈칸)', 채점기: r.ok ? '정답' : '오답: ' + r.msg, 학습자결과: r.mine, 정답결과: r.want, 테이블: Engine.tablesIn(p.a).map(t => t + '(' + Engine.SCHEMA[t].cols.map(c => c[0] + ' ' + c[1]).join(', ') + ')'), history: S.hist.slice(-12, -1), 최근20정답률: rate(), 단계별: S.stat }), { cache: false }); } catch (e) { if (e && e.code === 'not_granted') sample = null; }
   const stay = S.cur === p && answered;
   if (f && typeof f === 'object') {
-    let ok = r.ok; if (!r.ok && f.verdict === 'bad_question') { S.n--; Q.n--; S.last = S.last.slice(0, -1); S.hist = S.hist.filter(x => x !== h); weak(-wk0); if (stay) { set(0); vd('문제가 모호해 무효로 처리했습니다', ''); } else S.r = Math.max(0, S.r - pts(false)); ok = null; }
-    else { if (limit && f.verdict === 'correct') { ok = h.ok = true; S.ok++; Q.k++; S.last = S.last.slice(0, -1) + '1'; weak(-wk0 - 1); } h.cause = ok ? 'none' : String(f.cause || ''); if (!ok && f.cause === 'typo') weak(-1); const d = pts(ok, f.delta); if (stay) { set(d); if (ok) vd('O', 'o'); else if (sql) vd('틀렸습니다', 'no'); } else { S.r = Math.max(0, S.r + d - pts(r.ok)); head(); } }
+    let ok = r.ok; if (!r.ok && f.verdict === 'bad_question') { S.n--; Q.n--; S.last = S.last.slice(0, -1); S.hist = S.hist.filter(x => x !== h); weak(-wk0); if (stay) { set(null); vd('문제가 모호해 무효로 처리했습니다', ''); } ok = null; }
+    else { if (limit && f.verdict === 'correct') { ok = h.ok = true; S.ok++; Q.k++; S.last = S.last.slice(0, -1) + '1'; weak(-wk0 - 1); } h.cause = ok ? 'none' : String(f.cause || ''); if (!ok && f.cause === 'typo') weak(-1); if (stay) { if (!ok && f.cause === 'blank') S.easy = true; set(ok, f.delta); if (ok) vd('O', 'o'); else if (sql) vd('틀렸습니다', 'no'); } }
     if (stay) $('more').innerHTML = ok ? '' : `<p>${esc(f.summary || r.msg)}</p>` + (Array.isArray(f.fixes) && f.fixes.length ? `<div class="sc fx"><table><tr><th>구분</th><th>쓴 내용</th><th>고칠 내용</th></tr>${f.fixes.map(x => `<tr><td>${esc(x.at)}</td><td>${esc(x.from)}</td><td>${esc(x.to)}</td></tr>`).join('')}</table></div>` : '') + (Array.isArray(f.why) && f.why.filter(Boolean).length ? `<ul>${f.why.filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') + `<pre>${esc(f.fixed || p.a)}</pre>` + (f.tip ? `<p><b>${esc(f.tip)}</b></p>` : '') + cmp;
   } else if (stay && !r.ok) $('more').innerHTML = (sql ? `<p>${esc(r.msg)}</p>` : '') + plain + cmp;
   h.delta = Math.round(S.r - from); save(); make();
@@ -191,7 +195,7 @@ document.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
   ref.onSnapshot(take, () => { });
   logs = (h, p, sql, f, r) => db.doc(col + 'a-' + Date.now()).set(JSON.parse(JSON.stringify({ ...h, ask: p.ask, a: p.a, sql: sql.slice(0, 4000), t: Date.now(), msg: r.ok ? '' : r.msg, summary: (f && f.summary) || '', r: S.r }))).catch(() => { });
   // 예약 작업이 남긴 코치 의견: 집중 개념과 점수 보정을 한 번만 반영
-  db.doc(col + 'coach').get().then(c => { if (!c.exists) return; const d = c.data(); focus = Array.isArray(d.focus) ? d.focus.map(String).slice(0, 3) : []; if ((d.at || 0) > (S.coachAt || 0)) { const v = clamp(Math.round(+d.adj || 0), -TIER.coachMax, TIER.coachMax); S.coachAt = d.at; S.r = Math.max(0, S.r + v); head(); if (v) $('dl').textContent = `코치 조정 ${v > 0 ? '+' : ''}${v}점`; save(); } }).catch(() => { });
+  db.doc(col + 'coach').get().then(c => { if (!c.exists) return; const d = c.data(); focus = Array.isArray(d.focus) ? d.focus.map(String).slice(0, 3) : []; if ((d.at || 0) > (S.coachAt || 0)) { const v = clamp(Math.round(+d.adj || 0), -TIER.coachMax, TIER.coachMax); S.coachAt = d.at; const i = stage(); S.r = i < M ? clamp(S.r + v, i * 100, i * 100 + 99) : Math.max(M * 100, S.r + v); head(); if (v) $('dl').textContent = `코치 조정 ${v > 0 ? '+' : ''}${v}점`; save(); } }).catch(() => { });
 })();
 }
 </script></body></html>
